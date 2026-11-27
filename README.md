@@ -134,6 +134,14 @@ Audit only the comment and net file-growth (added minus removed lines) rules aga
 node bin/diff-audit.mjs <worktree> [base-ref]
 ```
 
+Unpack a design bundle into the frontend profile's `design` folder (`artifacts/monitiv`), stamp its version and check coverage:
+
+```sh
+node bin/design.mjs unpack <bundle.html>
+```
+
+It writes `unpacked/template.html`, `unpacked/logic.js`, `unpacked/resources/<uuid>.<ext>` and `version.json`, refuses a non-empty `unpacked/`, and exits 1 listing every coverage unit (`state:<key>`, `hover:<handler>`, `focus:<handler>`) that no `inventory.json` state covers or excludes.
+
 `bin/stop-gate.mjs` runs as the `SubagentStop` hook for developers (`.claude/settings.json`). It blocks a developer whose report lacks a `WORKTREE:` line, whose worktree has uncommitted work, or whose diff-audit fails, up to twice; then it writes `.superpowers/stop-gate/<agent>.failed`.
 
 Run the tests:

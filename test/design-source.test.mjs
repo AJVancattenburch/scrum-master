@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { coverageUnits, unpackBundle, versionStamp, writeUnpacked } from '../lib/design-source.mjs';
+import { coverageUnits, unpackBundle, unresolvedSetStateDetails, versionStamp, writeUnpacked } from '../lib/design-source.mjs';
 import { defaultManifest, makeBundle } from './helpers/make-bundle.mjs';
 
 function tmp(t) {
@@ -96,6 +96,31 @@ test('coverageUnits names an unresolved setState call as one content-addressed u
   assert.equal(units.length, 2);
   for (const u of units) assert.match(u, /^state:\?[0-9a-f]{8}$/);
   assert.notEqual(units[0], units[1]);
+});
+
+test('unresolvedSetStateDetails names each state:? unit\'s offset and collapsed, capped call text (N-4)', () => {
+  const logic = 'this.setState(n); this.setState(k === "x" ? helper() : { [k]: 1 });';
+  const units = coverageUnits('', logic);
+  const details = unresolvedSetStateDetails(logic);
+  assert.equal(details.size, 2);
+  for (const unit of units) {
+    const detail = details.get(unit);
+    assert.equal(logic.slice(detail.offset, detail.offset + 'setState('.length), 'setState(');
+    assert.ok(detail.text.length <= 120);
+    assert.doesNotMatch(detail.text, /\n/);
+  }
+  const first = details.get(units[0]);
+  assert.equal(first.offset, logic.indexOf('setState(n)'));
+  assert.equal(first.text, 'setState(n)');
+});
+
+test('unresolvedSetStateDetails collapses whitespace and caps call text at 120 chars with an ellipsis', () => {
+  const name = 'computeNextValueFromManyInputsAcrossSeveralLinesForTestingTruncation'.padEnd(140, 'Z');
+  const logic = `this.setState(\n  ${name}()\n);`;
+  const [{ text }] = [...unresolvedSetStateDetails(logic).values()];
+  assert.equal(text.length, 120);
+  assert.ok(text.endsWith('…'));
+  assert.doesNotMatch(text, /\s{2}/);
 });
 
 test('coverageUnits names a handler attribute that is not a {{ handler }} binding', () => {
