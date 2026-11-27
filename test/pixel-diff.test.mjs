@@ -1,6 +1,7 @@
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PNG } from 'pngjs';
@@ -15,8 +16,18 @@ function solidPng(width, height, paint = () => [255, 255, 255]) {
   return PNG.sync.write(png);
 }
 
+// Collected so `after` can remove every mkdtemp directory this file creates; node:test
+// gives no per-test teardown hook that composes across the existing helper call sites.
+const tempDirs = [];
+
+function tempDir(prefix) {
+  const dir = mkdtempSync(path.join(tmpdir(), prefix));
+  tempDirs.push(dir);
+  return dir;
+}
+
 function featureDir({ link = fixture('artifact.html'), config } = {}) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'pixel-diff-'));
+  const dir = tempDir('pixel-diff-');
   writeFileSync(path.join(dir, 'link.txt'), `${link}\n`);
   if (config) writeFileSync(path.join(dir, 'config.json'), JSON.stringify(config));
   return dir;
@@ -24,7 +35,7 @@ function featureDir({ link = fixture('artifact.html'), config } = {}) {
 
 const small = { viewports: [{ width: 400, height: 300 }], threshold: 0.001 };
 
-const VIEW = { width: 400, height: 300 };
+const VIEW = small.viewports[0];
 const open = { action: 'click', selector: '#open' };
 const side = (extra = {}) => ({ url: fixture('states.html'), steps: [open], shot: '#modal', ...extra });
 
@@ -36,6 +47,16 @@ async function withPage(fn) {
     await browser.close();
   }
 }
+
+after(async () => {
+  for (const dir of tempDirs) {
+    try {
+      await rm(dir, { recursive: true, force: true });
+    } catch (err) {
+      throw new Error(`failed to remove temp dir: ${dir}`, { cause: err });
+    }
+  }
+});
 
 test('comparePngs passes identical images', () => {
   const result = comparePngs(solidPng(10, 10), solidPng(10, 10), { threshold: 0 });
@@ -108,8 +129,15 @@ test('runDiff clicks navigate selectors in order on the artifact only', async ()
 });
 
 test('compareRegion diffs the overlap and reports a size mismatch', () => {
-  const result = compareRegion(solidPng(10, 10), solidPng(10, 12), { threshold: 0 });
-  assert.equal(result.ratio, 0);
+  // Black pixel at (5,5) sits in the 10x10 overlap; the one at (5,11) sits in b's extra two
+  // rows, which a crop must discard. Solid white on both would pass however the crop is done.
+  const paintB = (i) => (i === 55 || i === 115 ? [0, 0, 0] : [255, 255, 255]);
+  const result = compareRegion(solidPng(10, 10), solidPng(10, 12, paintB), { threshold: 0 });
+  assert.equal(result.mismatched, 1);
+  assert.equal(result.ratio, 0.01);
+  const diff = PNG.sync.read(result.diffPng);
+  assert.equal(diff.width, 10);
+  assert.equal(diff.height, 10);
   assert.deepEqual(result.sizeMismatch, { a: { width: 10, height: 10 }, b: { width: 10, height: 12 } });
 });
 
@@ -144,7 +172,7 @@ test('captureSpecSide rejects an unknown action', () => withPage(async (page) =>
 }));
 
 test('runSpecDiff passes a state against itself and writes all three images', async () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'spec-diff-'));
+  const dir = tempDir('spec-diff-');
   const specPath = path.join(dir, 'spec.json');
   writeFileSync(specPath, JSON.stringify({ viewport: VIEW, artifact: side(), app: side() }));
   const result = await runSpecDiff({ specPath, outDir: dir, threshold: 0 });
@@ -153,7 +181,7 @@ test('runSpecDiff passes a state against itself and writes all three images', as
 });
 
 test('runSpecDiff names a missing spec and a one-sided spec', async () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'spec-diff-'));
+  const dir = tempDir('spec-diff-');
   await assert.rejects(runSpecDiff({ specPath: path.join(dir, 'none.json'), outDir: dir, threshold: 0 }), /^Error: spec not found: /);
   const specPath = path.join(dir, 'half.json');
   writeFileSync(specPath, JSON.stringify({ artifact: side() }));
