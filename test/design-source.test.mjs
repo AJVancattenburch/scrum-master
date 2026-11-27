@@ -87,6 +87,10 @@ test('coverageUnits unions both arms of a ternary passed straight to setState', 
   assert.deepEqual(coverageUnits('', 'this.setState(wantArch ? { mtShowArch: false } : { mtShowArch: true, other: 1 })'), ['state:mtShowArch', 'state:other']);
 });
 
+test('coverageUnits does not mistake a nullish-coalescing `??` for the ternary `?`', () => {
+  assert.deepEqual(coverageUnits('', 'this.setState(a ?? b ? { x: 1 } : { y: 2 })'), ['state:x', 'state:y']);
+});
+
 test('coverageUnits names an unresolved setState call as one content-addressed unit instead of dropping it', () => {
   const units = coverageUnits('', 'this.setState(n); this.setState(k === "x" ? helper() : { [k]: 1 });');
   assert.equal(units.length, 2);
