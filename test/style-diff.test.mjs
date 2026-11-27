@@ -1,0 +1,52 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { diffDumps, normalizeValue, pairElements, PROPS } from '../lib/style-diff.mjs';
+
+const box = (x, y, width = 10, height = 10) => ({ x, y, width, height });
+const el = (key, b, props = {}, extra = {}) => ({ key, role: key.split(' ')[0], text: key.split(' ').slice(1).join(' '), box: b, props: { color: 'rgb(0, 0, 0)', ...props }, ...extra });
+const dump = (elements, root = box(0, 0, 100, 100)) => ({ root: { box: root }, elements });
+
+test('PROPS expands per-side box properties', () => {
+  for (const p of ['padding-left', 'border-top-color', 'border-bottom-left-radius', 'text-overflow']) assert.ok(PROPS.includes(p), p);
+});
+
+test('normalizeValue converges rgb and rgba and rounds lengths to 0.5px', () => {
+  assert.equal(normalizeValue('rgb(1, 2, 3)'), 'rgba(1, 2, 3, 1)');
+  assert.equal(normalizeValue('rgba(1, 2, 3, 0.5)'), 'rgba(1, 2, 3, 0.5)');
+  assert.equal(normalizeValue('12.24px 0.76px'), '12px 1px');
+});
+
+test('pairElements pairs the k-th exact key, then by role within 8px', () => {
+  const design = dump([el('button Save', box(0, 0)), el('button Save', box(0, 50)), el('span Old', box(20, 20))]);
+  const app = dump([el('button Save', box(0, 1)), el('button Save', box(0, 51)), el('span New', box(25, 20))]);
+  const { pairs, missing, extra } = pairElements(design, app);
+  assert.deepEqual(pairs.map(([d, a]) => [d.key, a.key, a.box.y]), [['button Save', 'button Save', 1], ['button Save', 'button Save', 51], ['span Old', 'span New', 20]]);
+  assert.deepEqual([missing, extra], [[], []]);
+});
+
+test('diffDumps emits each message shape in a stable order', () => {
+  const design = dump([el('h2 Notes', box(0, 0), { color: 'rgb(0, 0, 0)' }), el('p Gone', box(0, 40))]);
+  const app = dump([el('h2 Notes', box(0, 3), { color: 'rgb(51, 51, 51)' }), el('p Added', box(0, 80))], box(10, 0, 100, 100));
+  assert.deepEqual(diffDumps(design, app), [
+    'root box design=0,0,100,100 app=10,0,100,100',
+    'h2 Notes box design=0,0,10,10 app=0,3,10,10',
+    'h2 Notes color design=rgba(0, 0, 0, 1) app=rgba(51, 51, 51, 1)',
+    'missing "p Gone"',
+    'extra "p Added"',
+  ]);
+});
+
+test('diffDumps ignores differences within tolerance and normalization', () => {
+  const design = dump([el('h2 Notes', box(0, 0), { 'font-size': '14px', color: 'rgb(0, 0, 0)' })]);
+  const app = dump([el('h2 Notes', box(0.8, 0), { 'font-size': '14.2px', color: 'rgba(0, 0, 0, 1)' })], box(0.5, 0, 100, 100));
+  assert.deepEqual(diffDumps(design, app), []);
+});
+
+test('masked elements pair by geometry only and never emit text', () => {
+  const masked = (text, b, props = {}) => el('p [masked]', b, props, { text, masked: true });
+  const design = dump([masked('Alice', box(0, 0)), masked('Bob', box(0, 200))]);
+  const app = dump([masked('Carol', box(0, 2), { color: 'rgb(9, 9, 9)' })]);
+  const messages = diffDumps(design, app);
+  assert.deepEqual(messages, ['p [masked] box design=0,0,10,10 app=0,2,10,10', 'p [masked] color design=rgba(0, 0, 0, 1) app=rgba(9, 9, 9, 1)', 'missing "p [masked]"']);
+  assert.ok(!messages.join('\n').match(/Alice|Bob|Carol/));
+});
