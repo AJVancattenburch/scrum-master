@@ -200,13 +200,26 @@ test('captureState dumps the target subtree with masked text removed', () => wit
 
 test('captureState sweep records hover deltas by dump key', () => withPage(async (page) => {
   const { hovers } = await captureState(page, side(), VIEW, { dump: true, sweep: true });
-  const hov = hovers.find((h) => h.key === 'span Hover me');
-  assert.deepEqual(hov.delta['background-color'], ['rgb(255, 255, 255)', 'rgb(204, 0, 0)']);
+  assert.deepEqual(hovers, [{ key: 'span Hover me', delta: { 'background-color': ['rgb(255, 255, 255)', 'rgb(204, 0, 0)'] } }]);
 }));
 
 test('captureState without options returns only the png', () => withPage(async (page) => {
   const result = await captureState(page, side(), VIEW);
   assert.deepEqual([result.dump, result.hovers], [null, null]);
+}));
+
+test('captureState boxes are root-relative: they survive the root itself moving', () => withPage(async (page) => {
+  // body's padding shifts #modal (the dump root) on the page, but not any child's position
+  // relative to #modal, so this is the one scenario that would catch a regression back to
+  // viewport-relative boxes (spec:141) without disturbing any other assertion in this file.
+  const original = readFileSync(new URL('fixtures/states.html', import.meta.url), 'utf8');
+  const shiftedPath = path.join(tempDir('states-shifted-'), 'states.html');
+  writeFileSync(shiftedPath, original.replace('padding: 20px', 'padding: 60px'));
+  const { dump: base } = await captureState(page, side(), VIEW, { dump: true });
+  const { dump: shifted } = await captureState(page, side({ url: `file://${shiftedPath}` }), VIEW, { dump: true });
+  assert.notEqual(base.root.box.y, shifted.root.box.y);
+  assert.deepEqual(base.elements.map((e) => e.box), shifted.elements.map((e) => e.box));
+  assert.ok(!diffDumps(base, shifted).some((m) => m.includes(' box ') && !m.startsWith('root box ')));
 }));
 
 test('dumps of design and app differ by exactly the changed property', () => withPage(async (page) => {
