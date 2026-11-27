@@ -180,6 +180,14 @@ test('captureSpecSide rejects an unknown action', () => withPage(async (page) =>
   await assert.rejects(captureSpecSide(page, side({ steps: [{ action: 'drag', selector: '#open' }] }), VIEW), /^Error: unknown step action: drag$/);
 }));
 
+test('hover and focus steps change the captured state', () => withPage(async (page) => {
+  const plain = await captureSpecSide(page, side(), VIEW);
+  const hovered = await captureSpecSide(page, side({ steps: [open, { action: 'hover', selector: '#hov' }] }), VIEW);
+  const focused = await captureSpecSide(page, side({ steps: [open, { action: 'focus', selector: '#q' }] }), VIEW);
+  assert.equal(compareRegion(plain, hovered, { threshold: 0 }).pass, false);
+  assert.equal(compareRegion(plain, focused, { threshold: 0 }).pass, false);
+}));
+
 test('runSpecDiff passes a state against itself and writes all three images', async () => {
   const dir = tempDir('spec-diff-');
   const specPath = path.join(dir, 'spec.json');
@@ -188,14 +196,6 @@ test('runSpecDiff passes a state against itself and writes all three images', as
   assert.equal(result.pass, true);
   for (const name of ['artifact.png', 'app.png', 'diff.png']) assert.ok(readFileSync(path.join(dir, name)).length, name);
 });
-
-test('hover and focus steps change the captured state', () => withPage(async (page) => {
-  const plain = await captureSpecSide(page, side(), VIEW);
-  const hovered = await captureSpecSide(page, side({ steps: [open, { action: 'hover', selector: '#hov' }] }), VIEW);
-  const focused = await captureSpecSide(page, side({ steps: [open, { action: 'focus', selector: '#q' }] }), VIEW);
-  assert.equal(compareRegion(plain, hovered, { threshold: 0 }).pass, false);
-  assert.equal(compareRegion(plain, focused, { threshold: 0 }).pass, false);
-}));
 
 test('runSpecDiff names a missing spec and a one-sided spec', async () => {
   const dir = tempDir('spec-diff-');
