@@ -99,6 +99,15 @@ node bin/pixel-diff.mjs <feature> http://localhost:<port>/<route>
 
 It prints one line per viewport (`1440x900  0.0123%  PASS  artifacts/<feature>/diff-1440x900.png`) and exits 1 if any viewport fails. The first capture is cached as `baseline-WxH.png`; if the link is unreachable the cached baseline is used and the line ends with `(baseline)`. Delete `baseline-*.png` when the Artifact is intentionally updated.
 
+Token cost per task, from this project's Claude Code transcripts (deduped by request; malformed lines are counted in the first line):
+
+```sh
+node bin/token-report.mjs <task-id>
+node bin/token-report.mjs --baseline 2026-11-17..2026-11-25
+```
+
+The baseline prints the per-unit median of input, cache-write, cache-read and output tokens over units whose last subagent transcript ends in the window, plus `turns <role> n p95 max` used to size agents' `maxTurns`.
+
 Brief a helper from a task file (front matter `id`, `repo`, `worktree`, `lane`; optional `feature`, `url`, `complex`). It prints `MODEL: <model>` then the brief:
 
 ```sh
