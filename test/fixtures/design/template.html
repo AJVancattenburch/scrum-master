@@ -15,6 +15,7 @@ body { margin: 0; font: 14px/20px sans-serif }
   <div class="row" sc-camel-on-click="{{ b.openDrawer }}" sc-camel-on-mouse-enter="{{ b.highlightRow }}" sc-camel-on-mouse-leave="{{ b.clearRow }}" style-hover="background:#eef">Row one</div>
   <button sc-camel-on-click="{{ b.openModal }}">Notes</button>
   <input aria-label="Search" sc-camel-on-focus="{{ h.focusSearch }}">
+  <button sc-camel-on-mouse-enter="{{ doRefresh }}">Refresh</button>
 </main>
 <aside class="drawer">Drawer <button sc-camel-on-click="{{ b.openModal }}">Notes</button></aside>
 <section class="modal" role="dialog" aria-label="Notes">Notes modal</section>
@@ -23,9 +24,11 @@ class Component extends DCLogic {
   openDrawer() { this.setState({ drawerOpen: true }); }
   openModal() { this.setState({ modalOpen: true, view: { name: 'notes', tab: 1 } }); }
   closeAll() { this.setState({ drawerOpen: false, label: 'a, b: c' === this.x ? 1 : 2 }); }
+  refresh() { this.setState(s => ({ pending: !s.pending })); }
   highlightRow() {}
   clearRow() {}
   focusSearch() {}
+  doRefresh() {}
 }
 </script>
 </body></html>

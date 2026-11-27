@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { unpackBundle, versionStamp, writeUnpacked } from '../lib/design-source.mjs';
+import { coverageUnits, unpackBundle, versionStamp, writeUnpacked } from '../lib/design-source.mjs';
 import { defaultManifest, makeBundle } from './helpers/make-bundle.mjs';
 
 function tmp(t) {
@@ -63,4 +63,23 @@ test('unpackBundle names each missing or corrupt part', () => {
   // No data field at all: proves the typeof clause alone.
   assert.throws(() => unpackBundle(makeBundle({ manifest: { ...defaultManifest(), 'iiii-9': { mime: 'text/css' } } })), /^Error: manifest entry iiii-9: bad base64$/);
   assert.throws(() => unpackBundle(makeBundle({ manifest: { ...defaultManifest(), '../../x': { mime: 'text/css', data: Buffer.from('x').toString('base64') } } })), /^Error: manifest entry \.\.\/\.\.\/x: bad uuid$/);
+});
+
+test('coverageUnits lists top-level setState keys (direct and functional-update) and hover and focus handlers, scoped and unscoped alike', () => {
+  const { template, logic } = unpackBundle(makeBundle());
+  assert.deepEqual(coverageUnits(template, logic), ['focus:focusSearch', 'hover:doRefresh', 'hover:highlightRow', 'state:drawerOpen', 'state:label', 'state:modalOpen', 'state:pending', 'state:view']);
+});
+
+test('coverageUnits accepts quoted and shorthand keys and names an unbalanced payload', () => {
+  assert.deepEqual(coverageUnits('', 'this.setState({ "a-b": 1, open, ...rest })'), ['state:a-b', 'state:open']);
+  assert.throws(() => coverageUnits('', 'this.setState({ a: 1'), /^Error: unbalanced setState payload at offset \d+$/);
+});
+
+test('coverageUnits reads the functional-update shorthand but not a block-bodied updater', () => {
+  assert.deepEqual(coverageUnits('', 'this.setState(s => ({ pending: !s.pending }))'), ['state:pending']);
+  assert.deepEqual(coverageUnits('', 'this.setState(s => { return { pending: !s.pending }; })'), []);
+});
+
+test('coverageUnits names a handler attribute that is not a {{ handler }} binding', () => {
+  assert.throws(() => coverageUnits('<div sc-camel-on-mouse-enter="highlightRow"></div>', ''), /^Error: sc-camel-on-mouse-enter value is not a \{\{ handler \}\} binding: highlightRow$/);
 });
