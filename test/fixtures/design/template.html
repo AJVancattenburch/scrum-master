@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html><head>
+<meta charset="utf-8">
+<title>Design fixture</title>
+<style>
+body { margin: 0; font: 14px/20px sans-serif }
+.row { padding: 8px; cursor: pointer }
+.drawer { position: fixed; right: 0; top: 0; width: 320px; height: 100%; background: #fff; border-left: 1px solid #ccc }
+.modal { position: fixed; left: 200px; top: 100px; width: 300px; padding: 16px; background: #fff; border: 1px solid #336; border-radius: 6px }
+</style>
+</head>
+<body>
+<main>
+  <h1>Patients</h1>
+  <div class="row" sc-camel-on-click="{{ b.openDrawer }}" sc-camel-on-mouse-enter="{{ b.highlightRow }}" sc-camel-on-mouse-leave="{{ b.clearRow }}" style-hover="background:#eef">Row one</div>
+  <button sc-camel-on-click="{{ b.openModal }}">Notes</button>
+  <input aria-label="Search" sc-camel-on-focus="{{ h.focusSearch }}">
+  <button sc-camel-on-mouse-enter="{{ doRefresh }}">Refresh</button>
+</main>
+<aside class="drawer">Drawer <button sc-camel-on-click="{{ b.openModal }}">Notes</button></aside>
+<section class="modal" role="dialog" aria-label="Notes">Notes modal</section>
+<script type="text/x-dc" data-dc-script="" data-props="{&quot;density&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;Comfortable&quot;,&quot;Balanced&quot;,&quot;Dense&quot;],&quot;default&quot;:&quot;Balanced&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Table&quot;},&quot;showMetrics&quot;:{&quot;default&quot;:true}}">
+class Component extends DCLogic {
+  openDrawer() { this.setState({ drawerOpen: true }); }
+  openModal() { this.setState({ modalOpen: true, view: { name: 'notes', tab: 1 } }); }
+  closeAll() { this.setState({ drawerOpen: false, label: 'a, b: c' === this.x ? 1 : 2 }); }
+  refresh() { this.setState(s => ({ pending: !s.pending })); }
+  highlightRow() {}
+  clearRow() {}
+  focusSearch() {}
+  doRefresh() {}
+}
+</script>
+</body></html>
