@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PNG } from 'pngjs';
-import { comparePngs, runDiff } from '../lib/pixel-diff.mjs';
+import { chromium } from 'playwright';
+import { captureSpecSide, comparePngs, compareRegion, runDiff, runSpecDiff } from '../lib/pixel-diff.mjs';
 
 const fixture = (name) => new URL(`fixtures/${name}`, import.meta.url).href;
 
@@ -22,6 +23,19 @@ function featureDir({ link = fixture('artifact.html'), config } = {}) {
 }
 
 const small = { viewports: [{ width: 400, height: 300 }], threshold: 0.001 };
+
+const VIEW = { width: 400, height: 300 };
+const open = { action: 'click', selector: '#open' };
+const side = (extra = {}) => ({ url: fixture('states.html'), steps: [open], shot: '#modal', ...extra });
+
+async function withPage(fn) {
+  const browser = await chromium.launch();
+  try {
+    return await fn(await browser.newPage());
+  } finally {
+    await browser.close();
+  }
+}
 
 test('comparePngs passes identical images', () => {
   const result = comparePngs(solidPng(10, 10), solidPng(10, 10), { threshold: 0 });
@@ -91,4 +105,57 @@ test('runDiff clicks navigate selectors in order on the artifact only', async ()
   assert.equal(unnavigated.pass, false);
   const [navigated] = await runDiff({ featureDir: featureDir({ link, config: { ...small, navigate: ['#open', '#go'] } }), localUrl: fixture('inner.html') });
   assert.equal(navigated.pass, true);
+});
+
+test('compareRegion diffs the overlap and reports a size mismatch', () => {
+  const result = compareRegion(solidPng(10, 10), solidPng(10, 12), { threshold: 0 });
+  assert.equal(result.ratio, 0);
+  assert.deepEqual(result.sizeMismatch, { a: { width: 10, height: 10 }, b: { width: 10, height: 12 } });
+});
+
+test('compareRegion reports no size mismatch for equal sizes', () => {
+  assert.equal(compareRegion(solidPng(4, 4), solidPng(4, 4), { threshold: 0 }).sizeMismatch, null);
+});
+
+test('captureSpecSide replays steps and screenshots the shot element', () => withPage(async (page) => {
+  const png = await captureSpecSide(page, side(), VIEW);
+  assert.equal(PNG.sync.read(png).width, 234);
+}));
+
+test('captureSpecSide accepts role and name instead of a selector', () => withPage(async (page) => {
+  const png = await captureSpecSide(page, side({ steps: [{ action: 'click', role: 'button', name: 'Open' }] }), VIEW);
+  assert.equal(PNG.sync.read(png).width, 234);
+}));
+
+test('captureSpecSide runs fill, press and waitFor', () => withPage(async (page) => {
+  const plain = await captureSpecSide(page, side(), VIEW);
+  const filled = await captureSpecSide(page, side({ steps: [open, { action: 'waitFor', selector: '#modal' }, { action: 'fill', selector: '#q', value: 'abc' }, { action: 'press', selector: '#q', value: 'End' }] }), VIEW);
+  assert.equal(compareRegion(plain, filled, { threshold: 0 }).pass, false);
+}));
+
+test('captureSpecSide masks selectors', () => withPage(async (page) => {
+  const plain = await captureSpecSide(page, side(), VIEW);
+  const masked = await captureSpecSide(page, side({ mask: ['#note'] }), VIEW);
+  assert.equal(compareRegion(plain, masked, { threshold: 0 }).pass, false);
+}));
+
+test('captureSpecSide rejects an unknown action', () => withPage(async (page) => {
+  await assert.rejects(captureSpecSide(page, side({ steps: [{ action: 'drag', selector: '#open' }] }), VIEW), /^Error: unknown step action: drag$/);
+}));
+
+test('runSpecDiff passes a state against itself and writes all three images', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'spec-diff-'));
+  const specPath = path.join(dir, 'spec.json');
+  writeFileSync(specPath, JSON.stringify({ viewport: VIEW, artifact: side(), app: side() }));
+  const result = await runSpecDiff({ specPath, outDir: dir, threshold: 0 });
+  assert.equal(result.pass, true);
+  for (const name of ['artifact.png', 'app.png', 'diff.png']) assert.ok(readFileSync(path.join(dir, name)).length, name);
+});
+
+test('runSpecDiff names a missing spec and a one-sided spec', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'spec-diff-'));
+  await assert.rejects(runSpecDiff({ specPath: path.join(dir, 'none.json'), outDir: dir, threshold: 0 }), /^Error: spec not found: /);
+  const specPath = path.join(dir, 'half.json');
+  writeFileSync(specPath, JSON.stringify({ artifact: side() }));
+  await assert.rejects(runSpecDiff({ specPath, outDir: dir, threshold: 0 }), /needs both "artifact" and "app" sides/);
 });
