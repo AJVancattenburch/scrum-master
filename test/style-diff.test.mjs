@@ -44,9 +44,17 @@ test('diffDumps ignores differences within tolerance and normalization', () => {
 
 test('masked elements pair by geometry only and never emit text', () => {
   const masked = (text, b, props = {}) => el('p [masked]', b, props, { text, masked: true });
-  const design = dump([masked('Alice', box(0, 0)), masked('Bob', box(0, 200))]);
+  // Bob comes first and shares Alice/Carol's literal key: if key-based matching ran for masked
+  // elements it would pair Bob (200px away) with Carol instead of Alice, producing a wrong box
+  // diff. Dave's key carries his name so a label() that leaked el.key would surface it below.
+  const design = dump([masked('Bob', box(0, 200)), masked('Alice', box(0, 0)), el('p Dave', box(0, 500), {}, { masked: true })]);
   const app = dump([masked('Carol', box(0, 2), { color: 'rgb(9, 9, 9)' })]);
   const messages = diffDumps(design, app);
-  assert.deepEqual(messages, ['p [masked] box design=0,0,10,10 app=0,2,10,10', 'p [masked] color design=rgba(0, 0, 0, 1) app=rgba(9, 9, 9, 1)', 'missing "p [masked]"']);
-  assert.ok(!messages.join('\n').match(/Alice|Bob|Carol/));
+  assert.deepEqual(messages, [
+    'p [masked] box design=0,0,10,10 app=0,2,10,10',
+    'p [masked] color design=rgba(0, 0, 0, 1) app=rgba(9, 9, 9, 1)',
+    'missing "p [masked]"',
+    'missing "p [masked]"',
+  ]);
+  assert.ok(!messages.join('\n').match(/Alice|Bob|Carol|Dave/));
 });
