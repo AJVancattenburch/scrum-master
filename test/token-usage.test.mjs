@@ -1,0 +1,93 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { attribute, baseline, median, parseTranscript, percentile, scanProjects, sessionsByDay, taskReport } from '../lib/token-usage.mjs';
+
+const usage = (input, cacheWrite, cacheRead, output) => ({ input_tokens: input, cache_creation_input_tokens: cacheWrite, cache_read_input_tokens: cacheRead, output_tokens: output });
+const user = (content, timestamp) => JSON.stringify({ type: 'user', timestamp, message: { role: 'user', content } });
+const reply = (requestId, u, timestamp) => JSON.stringify({ type: 'assistant', requestId, timestamp, message: { role: 'assistant', usage: u } });
+
+function projects(t, agents) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'token-usage-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(path.join(dir, 's1.jsonl'), [user('hi', '2026-11-18T09:00:00Z'), reply('o1', usage(5, 0, 0, 1), '2026-11-18T09:00:01Z')].join('\n'));
+  const sub = path.join(dir, 's1', 'subagents');
+  mkdirSync(sub, { recursive: true });
+  for (const [name, role, lines] of agents) {
+    writeFileSync(path.join(sub, `${name}.jsonl`), lines.join('\n'));
+    writeFileSync(path.join(sub, `${name}.meta.json`), JSON.stringify({ agentType: role }));
+  }
+  return dir;
+}
+
+const dev = (unitText, output, day) => [user(unitText, `${day}T10:00:00Z`), reply(`r-${unitText}`, usage(1, 2, 3, output), `${day}T10:05:00Z`)];
+
+test('parseTranscript keeps the last line per requestId and counts malformed lines', () => {
+  const raw = [user('You are the developer for task T74-FE3 in x', '2026-11-18T10:00:00Z'), reply('r1', usage(1, 0, 0, 1)), reply('r1', usage(1, 10, 100, 5)), reply('r2', usage(2, 0, 0, 3), '2026-11-18T10:09:00Z'), 'not json'].join('\n');
+  const t = parseTranscript(raw);
+  assert.deepEqual(t.totals, { input: 3, cacheWrite: 10, cacheRead: 100, output: 8, turns: 2 });
+  assert.equal(t.malformed, 1);
+  assert.equal(t.firstUserText, 'You are the developer for task T74-FE3 in x');
+  assert.equal(t.end, '2026-11-18T10:09:00Z');
+});
+
+test('parseTranscript reads text parts of an array first message', () => {
+  assert.equal(parseTranscript(user([{ type: 'text', text: 'task T40 now' }])).firstUserText, 'task T40 now');
+});
+
+test('attribute recognizes each brief form and ignores branch-name lookalikes', () => {
+  const cases = [
+    ['You are the developer for task T74-FE3 in `monitiv-frontend`', 'T74-FE3', 'T74'],
+    ['Read your brief at /r/.superpowers/t55/GW6-developer.brief.md (skip', 'T55-GW6', 'T55'],
+    ['write to /r/.superpowers/reports/T45-U2-tester.md', 'T45-U2', 'T45'],
+    ['node bin/brief.mjs tickets/tasks/T40.md developer', 'T40', 'T40'],
+    ['see brief-T26 for details', 'T26', 'T26'],
+  ];
+  for (const [text, unit, task] of cases) assert.deepEqual(attribute(text), { unit, task }, text);
+  assert.equal(attribute('rules from brief-repo-rules and brief-docs-changelog'), null);
+  assert.equal(attribute('Read-only camp digest. Repo: /x'), null);
+});
+
+test('taskReport groups a task by role and by unit', (t) => {
+  const dir = projects(t, [
+    ['agent-a', 'developer', dev('task T74-FE3 x', 4, '2026-11-18')],
+    ['agent-b', 'tester', dev('task T74-FE4 x', 6, '2026-11-18')],
+    ['agent-c', 'developer', dev('task T75 x', 9, '2026-11-18')],
+  ]);
+  const report = taskReport(scanProjects(dir), 'T74');
+  assert.deepEqual(Object.keys(report.byRole), ['developer', 'tester']);
+  assert.deepEqual(Object.keys(report.byUnit), ['T74-FE3', 'T74-FE4']);
+  assert.equal(report.byUnit['T74-FE4'].output, 6);
+});
+
+test('baseline takes per-unit medians over units whose last transcript ends in the window', (t) => {
+  const dir = projects(t, [
+    ['agent-a', 'developer', dev('task T1 x', 10, '2026-11-17')],
+    ['agent-b', 'developer', dev('task T2 x', 20, '2026-11-20')],
+    ['agent-c', 'developer', dev('task T3 x', 40, '2026-11-25')],
+    ['agent-d', 'developer', dev('task T4 x', 99, '2026-11-26')],
+    ['agent-e', 'developer', dev('Read-only camp digest', 7, '2026-11-20')],
+  ]);
+  const b = baseline(scanProjects(dir), '2026-11-17', '2026-11-25');
+  assert.equal(b.units, 3);
+  assert.deepEqual(b.median, { input: 1, cacheWrite: 2, cacheRead: 3, output: 20 });
+  assert.deepEqual(b.turns.developer, { n: 3, p95: 1, max: 1 });
+});
+
+test('sessionsByDay reports orchestrator sessions per day', (t) => {
+  const dir = projects(t, []);
+  assert.deepEqual(sessionsByDay(scanProjects(dir)), { '2026-11-18': { input: 5, cacheWrite: 0, cacheRead: 0, output: 1, turns: 1 } });
+});
+
+test('median and percentile', () => {
+  assert.equal(median([3, 1, 2]), 2);
+  assert.equal(median([4, 1, 3, 2]), 2.5);
+  assert.equal(median([]), 0);
+  assert.equal(percentile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 95), 10);
+});
+
+test('scanProjects names a missing folder', () => {
+  assert.throws(() => scanProjects('/nonexistent/x'), /^Error: no transcripts folder \/nonexistent\/x$/);
+});
