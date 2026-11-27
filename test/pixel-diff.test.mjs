@@ -16,8 +16,9 @@ function solidPng(width, height, paint = () => [255, 255, 255]) {
   return PNG.sync.write(png);
 }
 
-// Collected so `after` can remove every mkdtemp directory this file creates; node:test
-// gives no per-test teardown hook that composes across the existing helper call sites.
+// Collected so a single file-level `after` can remove every mkdtemp directory this file
+// creates: featureDir/tempDir run as plain helpers outside any test's context, so there is
+// no `t` to hang a per-test `t.after` off of at the call site.
 const tempDirs = [];
 
 function tempDir(prefix) {
@@ -49,13 +50,15 @@ async function withPage(fn) {
 }
 
 after(async () => {
+  const errors = [];
   for (const dir of tempDirs) {
     try {
       await rm(dir, { recursive: true, force: true });
     } catch (err) {
-      throw new Error(`failed to remove temp dir: ${dir}`, { cause: err });
+      errors.push(err);
     }
   }
+  if (errors.length) throw new AggregateError(errors, `failed to remove ${errors.length} temp dir(s)`);
 });
 
 test('comparePngs passes identical images', () => {
@@ -131,6 +134,9 @@ test('runDiff clicks navigate selectors in order on the artifact only', async ()
 test('compareRegion diffs the overlap and reports a size mismatch', () => {
   // Black pixel at (5,5) sits in the 10x10 overlap; the one at (5,11) sits in b's extra two
   // rows, which a crop must discard. Solid white on both would pass however the crop is done.
+  // The mismatch lives on one row only, so a crop reading from the wrong origin (same count,
+  // same 10x10 size) still moves the red pixel to a different row — catching an off-by-one
+  // crop origin that count and dimension assertions alone would miss.
   const paintB = (i) => (i === 55 || i === 115 ? [0, 0, 0] : [255, 255, 255]);
   const result = compareRegion(solidPng(10, 10), solidPng(10, 12, paintB), { threshold: 0 });
   assert.equal(result.mismatched, 1);
@@ -138,6 +144,9 @@ test('compareRegion diffs the overlap and reports a size mismatch', () => {
   const diff = PNG.sync.read(result.diffPng);
   assert.equal(diff.width, 10);
   assert.equal(diff.height, 10);
+  const pixelAt = (x, y) => Array.from(diff.data.subarray((y * diff.width + x) * 4, (y * diff.width + x) * 4 + 4));
+  assert.deepEqual(pixelAt(5, 5), [255, 0, 0, 255]);
+  assert.notDeepEqual(pixelAt(5, 4), [255, 0, 0, 255]);
   assert.deepEqual(result.sizeMismatch, { a: { width: 10, height: 10 }, b: { width: 10, height: 12 } });
 });
 
