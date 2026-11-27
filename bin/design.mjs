@@ -17,7 +17,11 @@ function usage() {
 
 function flag(name) {
   const i = args.indexOf(name);
-  return i === -1 ? undefined : args[i + 1];
+  if (i === -1) return undefined;
+  // A bare `--design` with no value would otherwise fall through to the single-profile default
+  // (artifacts/monitiv), silently writing into a path the flag's presence says to avoid.
+  if (i + 1 >= args.length || args[i + 1].startsWith('--')) usage();
+  return args[i + 1];
 }
 
 function designDir() {
@@ -28,8 +32,6 @@ function designDir() {
   return path.resolve(root, dirs[0]);
 }
 
-// N-4: a bare `state:?<sha8>` can't be traced to its source, so unresolved units print the
-// setState call's offset and text alongside the unit name.
 function uncoveredLine(unit, details) {
   const detail = details.get(unit);
   if (!detail) return `uncovered ${unit}`;
@@ -42,7 +44,12 @@ function unpack() {
   const dir = designDir();
   // Data classification: design source (template/logic markup from the design tool), not customer
   // data; the only excerpt ever logged is the capped N-4 setState call text below.
-  const bytes = readFileSync(bundle);
+  let bytes;
+  try {
+    bytes = readFileSync(bundle);
+  } catch (err) {
+    throw new Error(`cannot read bundle ${bundle}`, { cause: err });
+  }
   const unpacked = unpackBundle(bytes.toString('utf8'));
   writeUnpacked(path.join(dir, 'unpacked'), unpacked);
   const stamp = versionStamp(bytes, path.resolve(bundle));

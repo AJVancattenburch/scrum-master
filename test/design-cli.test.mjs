@@ -26,6 +26,7 @@ function setup(t, inventory) {
 // scoped (`hover:b.highlightRow`, `focus:h.focusSearch`) and include the unscoped `doRefresh`
 // hover and the functional-update `pending` state, 8 units total rather than the brief's 6.
 const ALL = ['focus:h.focusSearch', 'hover:b.highlightRow', 'hover:doRefresh', 'state:drawerOpen', 'state:label', 'state:modalOpen', 'state:pending', 'state:view'];
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 test('CLI exits 2 with usage for no or unknown subcommand', () => {
   for (const args of [[], ['nope'], ['unpack']]) {
@@ -40,7 +41,7 @@ test('unpack without an inventory writes files and fails coverage listing every 
   const { code, stdout } = runCli(['unpack', path.join(dir, 'bundle.html'), '--design', dir]);
   assert.equal(code, 1);
   assert.match(stdout, /^unpacked \d{4}-\d{2}-\d{2}-[0-9a-f]{8}: 2 resources, 8 coverage units$/m);
-  for (const unit of ALL) assert.match(stdout, new RegExp(`^uncovered ${unit}$`, 'm'));
+  for (const unit of ALL) assert.match(stdout, new RegExp(`^uncovered ${escapeRegex(unit)}$`, 'm'));
   assert.match(stdout, /^coverage FAIL: 8 uncovered, 0 stale$/m);
   assert.ok(existsSync(path.join(dir, 'unpacked', 'logic.js')));
   assert.equal(JSON.parse(readFileSync(path.join(dir, 'version.json'), 'utf8')).bytes, readFileSync(path.join(dir, 'bundle.html')).length);
@@ -52,6 +53,30 @@ test('unpack exits 0 when the inventory covers every unit', (t) => {
   const { code, stdout } = runCli(['unpack', path.join(dir, 'bundle.html'), '--design', dir]);
   assert.equal(code, 0, stdout);
   assert.doesNotMatch(stdout, /uncovered/);
+});
+
+test('unpack exits 1 and reports a stale exclusion for a unit the real logic no longer has', (t) => {
+  const state = { id: 'screen.all', kind: 'screen', route: '/', steps: [], target: 'body', covers: ALL };
+  const exclusions = [{ unit: 'state:gone', reason: 'r' }];
+  const dir = setup(t, { states: [state], exclusions });
+  const { code, stdout } = runCli(['unpack', path.join(dir, 'bundle.html'), '--design', dir]);
+  assert.equal(code, 1);
+  assert.match(stdout, /^stale exclusion state:gone$/m);
+  assert.match(stdout, /^coverage FAIL: 0 uncovered, 1 stale$/m);
+});
+
+test('a bare --design with no value exits 2 with usage instead of falling back to the profile default', () => {
+  const { code, stderr } = runCli(['unpack', 'bundle.html', '--design']);
+  assert.equal(code, 2);
+  assert.match(stderr, /usage: design\.mjs unpack <bundle>/);
+});
+
+test('unpack names a read failure on a missing bundle with a cause', (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'design-cli-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const { code, stderr } = runCli(['unpack', path.join(dir, 'missing.html'), '--design', dir]);
+  assert.equal(code, 1);
+  assert.match(stderr, /^cannot read bundle .*missing\.html\n {2}cause: /);
 });
 
 test('unpack refuses an existing unpacked folder', (t) => {

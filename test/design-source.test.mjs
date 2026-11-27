@@ -109,8 +109,9 @@ test('unresolvedSetStateDetails names each state:? unit\'s offset and collapsed,
     assert.ok(detail.text.length <= 120);
     assert.doesNotMatch(detail.text, /\n/);
   }
-  const first = details.get(units[0]);
-  assert.equal(first.offset, logic.indexOf('setState(n)'));
+  // Found by offset, not by units[0]'s position after sha-sort, which is incidental.
+  const first = [...details.values()].find((d) => d.offset === logic.indexOf('setState(n)'));
+  assert.ok(first);
   assert.equal(first.text, 'setState(n)');
 });
 
