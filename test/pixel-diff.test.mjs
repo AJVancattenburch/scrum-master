@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PNG } from 'pngjs';
 import { chromium } from 'playwright';
-import { captureSpecSide, comparePngs, compareRegion, runDiff, runSpecDiff } from '../lib/pixel-diff.mjs';
+import { captureState, comparePngs, compareRegion, runDiff, runSpecDiff } from '../lib/pixel-diff.mjs';
+import { diffDumps } from '../lib/style-diff.mjs';
 
 const fixture = (name) => new URL(`fixtures/${name}`, import.meta.url).href;
 
@@ -154,38 +155,64 @@ test('compareRegion reports no size mismatch for equal sizes', () => {
   assert.equal(compareRegion(solidPng(4, 4), solidPng(4, 4), { threshold: 0 }).sizeMismatch, null);
 });
 
-test('captureSpecSide replays steps and screenshots the shot element', () => withPage(async (page) => {
-  const png = await captureSpecSide(page, side(), VIEW);
+test('captureState replays steps and screenshots the shot element', () => withPage(async (page) => {
+  const { png } = await captureState(page, side(), VIEW);
   assert.equal(PNG.sync.read(png).width, 234);
 }));
 
-test('captureSpecSide accepts role and name instead of a selector', () => withPage(async (page) => {
-  const png = await captureSpecSide(page, side({ steps: [{ action: 'click', role: 'button', name: 'Open' }] }), VIEW);
+test('captureState accepts role and name instead of a selector', () => withPage(async (page) => {
+  const { png } = await captureState(page, side({ steps: [{ action: 'click', role: 'button', name: 'Open' }] }), VIEW);
   assert.equal(PNG.sync.read(png).width, 234);
 }));
 
-test('captureSpecSide runs fill, press and waitFor', () => withPage(async (page) => {
-  const plain = await captureSpecSide(page, side(), VIEW);
-  const filled = await captureSpecSide(page, side({ steps: [open, { action: 'waitFor', selector: '#modal' }, { action: 'fill', selector: '#q', value: 'abc' }, { action: 'press', selector: '#q', value: 'End' }] }), VIEW);
+test('captureState runs fill, press and waitFor', () => withPage(async (page) => {
+  const { png: plain } = await captureState(page, side(), VIEW);
+  const { png: filled } = await captureState(page, side({ steps: [open, { action: 'waitFor', selector: '#modal' }, { action: 'fill', selector: '#q', value: 'abc' }, { action: 'press', selector: '#q', value: 'End' }] }), VIEW);
   assert.equal(compareRegion(plain, filled, { threshold: 0 }).pass, false);
 }));
 
-test('captureSpecSide masks selectors', () => withPage(async (page) => {
-  const plain = await captureSpecSide(page, side(), VIEW);
-  const masked = await captureSpecSide(page, side({ mask: ['#note'] }), VIEW);
+test('captureState masks selectors', () => withPage(async (page) => {
+  const { png: plain } = await captureState(page, side(), VIEW);
+  const { png: masked } = await captureState(page, side({ mask: ['#note'] }), VIEW);
   assert.equal(compareRegion(plain, masked, { threshold: 0 }).pass, false);
 }));
 
-test('captureSpecSide rejects an unknown action', () => withPage(async (page) => {
-  await assert.rejects(captureSpecSide(page, side({ steps: [{ action: 'drag', selector: '#open' }] }), VIEW), /^Error: unknown step action: drag$/);
+test('captureState rejects an unknown action', () => withPage(async (page) => {
+  await assert.rejects(captureState(page, side({ steps: [{ action: 'drag', selector: '#open' }] }), VIEW), /^Error: unknown step action: drag$/);
 }));
 
 test('hover and focus steps change the captured state', () => withPage(async (page) => {
-  const plain = await captureSpecSide(page, side(), VIEW);
-  const hovered = await captureSpecSide(page, side({ steps: [open, { action: 'hover', selector: '#hov' }] }), VIEW);
-  const focused = await captureSpecSide(page, side({ steps: [open, { action: 'focus', selector: '#q' }] }), VIEW);
+  const { png: plain } = await captureState(page, side(), VIEW);
+  const { png: hovered } = await captureState(page, side({ steps: [open, { action: 'hover', selector: '#hov' }] }), VIEW);
+  const { png: focused } = await captureState(page, side({ steps: [open, { action: 'focus', selector: '#q' }] }), VIEW);
   assert.equal(compareRegion(plain, hovered, { threshold: 0 }).pass, false);
   assert.equal(compareRegion(plain, focused, { threshold: 0 }).pass, false);
+}));
+
+test('captureState dumps the target subtree with masked text removed', () => withPage(async (page) => {
+  const { png, dump } = await captureState(page, side({ mask: ['#note'] }), VIEW, { dump: true });
+  assert.equal(PNG.sync.read(png).width, 234);
+  assert.deepEqual(dump.root.box.width, 234);
+  const keys = dump.elements.map((e) => e.key);
+  for (const key of ['dialog Notes', 'h2 Notes', 'p [masked]', 'input Search', 'span Hover me']) assert.ok(keys.includes(key), key);
+  assert.ok(!JSON.stringify(dump).includes('Patient'));
+}));
+
+test('captureState sweep records hover deltas by dump key', () => withPage(async (page) => {
+  const { hovers } = await captureState(page, side(), VIEW, { dump: true, sweep: true });
+  const hov = hovers.find((h) => h.key === 'span Hover me');
+  assert.deepEqual(hov.delta['background-color'], ['rgb(255, 255, 255)', 'rgb(204, 0, 0)']);
+}));
+
+test('captureState without options returns only the png', () => withPage(async (page) => {
+  const result = await captureState(page, side(), VIEW);
+  assert.deepEqual([result.dump, result.hovers], [null, null]);
+}));
+
+test('dumps of design and app differ by exactly the changed property', () => withPage(async (page) => {
+  const { dump: design } = await captureState(page, side(), VIEW, { dump: true });
+  const { dump: app } = await captureState(page, side({ url: fixture('states-app.html') }), VIEW, { dump: true });
+  assert.deepEqual(diffDumps(design, app), ['dialog Notes background-color design=rgba(238, 238, 255, 1) app=rgba(238, 255, 255, 1)']);
 }));
 
 test('runSpecDiff passes a state against itself and writes all three images', async () => {

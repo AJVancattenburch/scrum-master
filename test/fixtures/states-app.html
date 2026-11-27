@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <title>States app fixture</title>
+  <style>
+    body { margin: 0; padding: 20px; font: 14px/20px sans-serif; background: #fff }
+    #modal { display: none; width: 200px; padding: 16px; background: #eff; border: 1px solid #336; border-radius: 4px }
+    #modal.open { display: block }
+    #hov { cursor: pointer; background: #fff; color: #000 }
+    #hov:hover { background: #c00 }
+    #q:focus { outline: 2px solid #06c }
+  </style>
+</head>
+
+<body>
+  <button id="open" onclick="document.getElementById('modal').classList.add('open')">Open</button>
+  <div id="modal" role="dialog" aria-label="Notes">
+    <h2>Notes</h2>
+    <p id="note">Patient text</p>
+    <input id="q" aria-label="Search">
+    <span id="hov">Hover me</span>
+  </div>
+</body>
+
+</html>
