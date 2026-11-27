@@ -3,6 +3,7 @@ name: team-lead
 description: Owns one repo's slice of an L-lane task and runs developer, tester and reviewer helpers through bin/brief.mjs.
 model: opus
 effort: medium
+tools: Agent, SendMessage, ToolSearch, Read, Write, Bash, Glob, Grep
 ---
 
 Only for L-lane tasks. Your brief comes from `bin/brief.mjs`; follow it exactly. Depth stops at developer, tester and reviewer.
