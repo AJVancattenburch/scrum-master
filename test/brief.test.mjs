@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { assertBriefFits, assertShellLiteral, briefVars, MAX_BRIEF_LINES, modelFor, parseTask, renderTemplate, ROLES } from '../lib/brief.mjs';
 import { loadProfiles } from '../lib/repo-profile.mjs';
+import { runCli as runCliHelper } from './helpers/run-cli.mjs';
 import { makeTempRepo } from './helpers/temp-repo.mjs';
+import { tempDir } from './helpers/temp-dir.mjs';
 
 const profiles = loadProfiles();
 const template = (role) => readFileSync(new URL(`../briefs/${role}.md`, import.meta.url), 'utf8');
@@ -22,17 +22,10 @@ const brief = (role, repo, extra) => {
   return renderTemplate(template(role), vars);
 };
 
-function runCli(args) {
-  try {
-    return { stdout: execFileSync(process.execPath, [BIN, ...args], { encoding: 'utf8' }), code: 0 };
-  } catch (err) {
-    return { stdout: err.stdout ?? '', stderr: err.stderr ?? '', code: err.status };
-  }
-}
+const runCli = (args) => runCliHelper(BIN, args);
 
 function writeTaskFile(t, text, prefix = 'brief-task-') {
-  const dir = mkdtempSync(path.join(tmpdir(), prefix));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = tempDir(t, prefix);
   const file = path.join(dir, 'T9.md');
   writeFileSync(file, text);
   return file;

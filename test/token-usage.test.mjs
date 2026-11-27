@@ -1,19 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attribute, baseline, median, parseTranscript, percentile, scanProjects, sessionsByDay, taskReport } from '../lib/token-usage.mjs';
+import { runCli as runCliHelper } from './helpers/run-cli.mjs';
+import { tempDir } from './helpers/temp-dir.mjs';
 
 const usage = (input, cacheWrite, cacheRead, output) => ({ input_tokens: input, cache_creation_input_tokens: cacheWrite, cache_read_input_tokens: cacheRead, output_tokens: output });
 const user = (content, timestamp) => JSON.stringify({ type: 'user', timestamp, message: { role: 'user', content } });
 const reply = (requestId, u, timestamp) => JSON.stringify({ type: 'assistant', requestId, timestamp, message: { role: 'assistant', usage: u } });
 
 function projects(t, agents) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'token-usage-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = tempDir(t, 'token-usage-');
   writeFileSync(path.join(dir, 's1.jsonl'), [user('hi', '2026-11-18T09:00:00Z'), reply('o1', usage(5, 0, 0, 1), '2026-11-18T09:00:01Z')].join('\n'));
   const sub = path.join(dir, 's1', 'subagents');
   mkdirSync(sub, { recursive: true });
@@ -133,13 +132,7 @@ test('scanProjects names a malformed meta.json file', (t) => {
 });
 
 const BIN = fileURLToPath(new URL('../bin/token-report.mjs', import.meta.url));
-function runCli(args) {
-  try {
-    return { stdout: execFileSync(process.execPath, [BIN, ...args], { encoding: 'utf8' }), code: 0 };
-  } catch (err) {
-    return { stdout: err.stdout ?? '', stderr: err.stderr ?? '', code: err.status };
-  }
-}
+const runCli = (args) => runCliHelper(BIN, args);
 
 test('CLI exits 2 with usage and no arguments', () => {
   const { code, stderr } = runCli([]);
