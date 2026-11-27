@@ -170,3 +170,59 @@ test('CLI prints the baseline with turns per role', (t) => {
   assert.match(stdout, /^median per unit {2}input=1 cacheWrite=2 cacheRead=3 output=10$/m);
   assert.match(stdout, /^turns developer {2}n=1 p95=1 max=1$/m);
 });
+
+test('CLI counts unattributed subagents only within the baseline window', (t) => {
+  const dir = projects(t, [
+    ['agent-a', 'developer', dev('task T1 x', 10, '2026-11-18')],
+    ['agent-b', 'developer', dev('Read-only camp digest', 5, '2026-11-20')],
+    ['agent-c', 'developer', dev('Read-only camp digest', 5, '2026-12-01')],
+  ]);
+  const { code, stdout } = runCli(['--baseline', '2026-11-17..2026-11-25', '--projects', dir]);
+  assert.equal(code, 0);
+  assert.match(stdout, /unattributed subagents=1$/m);
+});
+
+test('CLI exits 2 for a malformed baseline window and prints no partial output', (t) => {
+  const { code, stdout, stderr } = runCli(['--baseline', '2026-11-17', '--projects', projects(t, [])]);
+  assert.equal(code, 2);
+  assert.equal(stdout, '');
+  assert.match(stderr, /usage: token-report\.mjs/);
+});
+
+test('CLI exits 2 for an invalid calendar date', (t) => {
+  const { code, stdout } = runCli(['--baseline', '2026-13-45..2026-11-20', '--projects', projects(t, [])]);
+  assert.equal(code, 2);
+  assert.equal(stdout, '');
+});
+
+test('CLI exits 2 when the window start is after its end', (t) => {
+  const { code, stdout } = runCli(['--baseline', '2026-11-25..2026-11-17', '--projects', projects(t, [])]);
+  assert.equal(code, 2);
+  assert.equal(stdout, '');
+});
+
+test('CLI exits 2 for --projects with no value', () => {
+  const { code, stderr } = runCli(['T1', '--projects']);
+  assert.equal(code, 2);
+  assert.match(stderr, /usage: token-report\.mjs/);
+});
+
+test('CLI exits 2 for a task id combined with --baseline', (t) => {
+  const { code, stderr } = runCli(['T1', '--baseline', '2026-11-17..2026-11-25', '--projects', projects(t, [])]);
+  assert.equal(code, 2);
+  assert.match(stderr, /usage: token-report\.mjs/);
+});
+
+test('CLI exits 1 for a baseline window with no units', (t) => {
+  const dir = projects(t, [['agent-a', 'developer', dev('task T1 x', 10, '2026-01-01')]]);
+  const { code, stderr } = runCli(['--baseline', '2026-11-17..2026-11-25', '--projects', dir]);
+  assert.equal(code, 1);
+  assert.match(stderr, /no units/);
+});
+
+test('CLI prints the cause when the projects folder is missing', () => {
+  const { code, stderr } = runCli(['T1', '--projects', '/nonexistent/token-report-test-dir']);
+  assert.equal(code, 1);
+  assert.match(stderr, /no transcripts folder/);
+  assert.match(stderr, /cause:/);
+});
