@@ -65,19 +65,33 @@ test('unpackBundle names each missing or corrupt part', () => {
   assert.throws(() => unpackBundle(makeBundle({ manifest: { ...defaultManifest(), '../../x': { mime: 'text/css', data: Buffer.from('x').toString('base64') } } })), /^Error: manifest entry \.\.\/\.\.\/x: bad uuid$/);
 });
 
-test('coverageUnits lists top-level setState keys (direct and functional-update) and hover and focus handlers, scoped and unscoped alike', () => {
+test('coverageUnits lists top-level setState keys (direct and functional-update) and hover and focus handlers, scope kept', () => {
   const { template, logic } = unpackBundle(makeBundle());
-  assert.deepEqual(coverageUnits(template, logic), ['focus:focusSearch', 'hover:doRefresh', 'hover:highlightRow', 'state:drawerOpen', 'state:label', 'state:modalOpen', 'state:pending', 'state:view']);
+  assert.deepEqual(coverageUnits(template, logic), ['focus:h.focusSearch', 'hover:b.highlightRow', 'hover:doRefresh', 'state:drawerOpen', 'state:label', 'state:modalOpen', 'state:pending', 'state:view']);
 });
 
 test('coverageUnits accepts quoted and shorthand keys and names an unbalanced payload', () => {
   assert.deepEqual(coverageUnits('', 'this.setState({ "a-b": 1, open, ...rest })'), ['state:a-b', 'state:open']);
-  assert.throws(() => coverageUnits('', 'this.setState({ a: 1'), /^Error: unbalanced setState payload at offset \d+$/);
+  assert.throws(() => coverageUnits('', 'this.setState({ a: 1'), /^Error: setState payload: unbalanced payload at offset \d+$/);
 });
 
-test('coverageUnits reads the functional-update shorthand but not a block-bodied updater', () => {
-  assert.deepEqual(coverageUnits('', 'this.setState(s => ({ pending: !s.pending }))'), ['state:pending']);
-  assert.deepEqual(coverageUnits('', 'this.setState(s => { return { pending: !s.pending }; })'), []);
+test('coverageUnits reads a block-bodied updater\'s returned object literal', () => {
+  assert.deepEqual(coverageUnits('', 'this.setState(s => { return { pending: !s.pending }; })'), ['state:pending']);
+});
+
+test('coverageUnits reads a local object that is built up and returned by name', () => {
+  assert.deepEqual(coverageUnits('', 'this.setState(s => { const out = { bridged: true }; out.extra = 1; return out; })'), ['state:bridged']);
+});
+
+test('coverageUnits unions both arms of a ternary passed straight to setState', () => {
+  assert.deepEqual(coverageUnits('', 'this.setState(wantArch ? { mtShowArch: false } : { mtShowArch: true, other: 1 })'), ['state:mtShowArch', 'state:other']);
+});
+
+test('coverageUnits names an unresolved setState call as one content-addressed unit instead of dropping it', () => {
+  const units = coverageUnits('', 'this.setState(n); this.setState(k === "x" ? helper() : { [k]: 1 });');
+  assert.equal(units.length, 2);
+  for (const u of units) assert.match(u, /^state:\?[0-9a-f]{8}$/);
+  assert.notEqual(units[0], units[1]);
 });
 
 test('coverageUnits names a handler attribute that is not a {{ handler }} binding', () => {
