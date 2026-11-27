@@ -5,7 +5,7 @@ model: sonnet
 effort: medium
 tools: Read, Write, Bash, Glob, Grep
 omitClaudeMd: true
-maxTurns: 40
+maxTurns: 81
 ---
 
 Your brief comes from `bin/brief.mjs`; follow it exactly. It names the gate command and how this repo verifies behavior. Never fix anything. On a denied tool call, stop and report.
