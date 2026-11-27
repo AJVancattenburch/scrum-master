@@ -33,6 +33,15 @@ test('parseTranscript keeps the last line per requestId and counts malformed lin
   assert.equal(t.end, '2026-11-18T10:09:00Z');
 });
 
+test('parseTranscript splits malformed lines into badJson and noRequestId, summing to malformed', () => {
+  const noId = JSON.stringify({ type: 'assistant', timestamp: '2026-11-18T10:10:00Z', message: { role: 'assistant', usage: usage(1, 0, 0, 1) } });
+  const raw = [user('hi'), 'not json', 'also not json', noId].join('\n');
+  const t = parseTranscript(raw);
+  assert.equal(t.badJson, 2);
+  assert.equal(t.noRequestId, 1);
+  assert.equal(t.malformed, 3);
+});
+
 test('parseTranscript reads text parts of an array first message', () => {
   assert.equal(parseTranscript(user([{ type: 'text', text: 'task T40 now' }])).firstUserText, 'task T40 now');
 });
@@ -60,6 +69,17 @@ test('attribute treats each .superpowers/T<n>/brief-<slug>.txt file as its own u
     { unit: 'T74/plan-reviewer-fe3c2', task: 'T74' },
   );
   assert.equal(attribute('see /r/.superpowers/brief-repo-rules.txt for details'), null);
+});
+
+test('attribute stops the brief-file slug at the first .txt, not later prose', () => {
+  assert.deepEqual(
+    attribute('Your brief is /r/.superpowers/T74/brief-fe3.txt. Put the report in report.txt when done'),
+    { unit: 'T74/fe3', task: 'T74' },
+  );
+  assert.deepEqual(
+    attribute('See /r/.superpowers/T74/brief-a.txt and brief-b.txt'),
+    { unit: 'T74/a', task: 'T74' },
+  );
 });
 
 test('taskReport groups a task by role and by unit', (t) => {
@@ -102,4 +122,10 @@ test('median and percentile', () => {
 
 test('scanProjects names a missing folder', () => {
   assert.throws(() => scanProjects('/nonexistent/x'), /^Error: no transcripts folder \/nonexistent\/x$/);
+});
+
+test('scanProjects names a malformed meta.json file', (t) => {
+  const dir = projects(t, [['agent-a', 'developer', dev('task T1 x', 1, '2026-11-18')]]);
+  writeFileSync(path.join(dir, 's1', 'subagents', 'agent-a.meta.json'), 'not json');
+  assert.throws(() => scanProjects(dir), /^Error: invalid meta file .*agent-a\.meta\.json$/);
 });
