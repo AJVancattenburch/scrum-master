@@ -189,6 +189,14 @@ test('runSpecDiff passes a state against itself and writes all three images', as
   for (const name of ['artifact.png', 'app.png', 'diff.png']) assert.ok(readFileSync(path.join(dir, name)).length, name);
 });
 
+test('hover and focus steps change the captured state', () => withPage(async (page) => {
+  const plain = await captureSpecSide(page, side(), VIEW);
+  const hovered = await captureSpecSide(page, side({ steps: [open, { action: 'hover', selector: '#hov' }] }), VIEW);
+  const focused = await captureSpecSide(page, side({ steps: [open, { action: 'focus', selector: '#q' }] }), VIEW);
+  assert.equal(compareRegion(plain, hovered, { threshold: 0 }).pass, false);
+  assert.equal(compareRegion(plain, focused, { threshold: 0 }).pass, false);
+}));
+
 test('runSpecDiff names a missing spec and a one-sided spec', async () => {
   const dir = tempDir('spec-diff-');
   await assert.rejects(runSpecDiff({ specPath: path.join(dir, 'none.json'), outDir: dir, threshold: 0 }), /^Error: spec not found: /);

@@ -105,7 +105,7 @@ Pixel-diff an interactive state (a modal or drawer opened by clicks) between the
 node bin/pixel-diff.mjs --spec <spec.json> [--threshold <percent, default 1>]
 ```
 
-The spec gives one shared `viewport` and, for each side (`artifact`, `app`), the `url`, ordered `steps` to reach the state (`{ "action": "click"|"fill"|"press"|"waitFor", "selector": "..." }`, or `"role"`/`"name"` instead of `selector`), the `shot` selector of the element to screenshot, and optional `mask` selectors (Playwright `mask`, for note or other free text). Output goes to `.superpowers/pixel-diff/<spec name>/artifact.png`, `app.png` and `diff.png` (gitignored — never commit screenshots of masked patient data). If the two crops differ in size it diffs the overlapping area and reports both sizes instead of crashing. See `.superpowers/pixel-diff/specs/clinical-notes.json` for an example.
+The spec gives one shared `viewport` and, for each side (`artifact`, `app`), the `url`, ordered `steps` to reach the state (`{ "action": "click"|"fill"|"press"|"waitFor"|"hover"|"focus", "selector": "..." }`, or `"role"`/`"name"` instead of `selector`), the `shot` selector of the element to screenshot, and optional `mask` selectors (Playwright `mask`, for note or other free text). Output goes to `.superpowers/pixel-diff/<spec name>/artifact.png`, `app.png` and `diff.png` (gitignored — never commit screenshots of masked patient data). If the two crops differ in size it diffs the overlapping area and reports both sizes instead of crashing. See `.superpowers/pixel-diff/specs/clinical-notes.json` for an example.
 
 Token cost per task, from this project's Claude Code transcripts (deduped by request; malformed lines are counted in the first line):
 
