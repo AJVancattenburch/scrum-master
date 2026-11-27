@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { checkCoverage, loadInventory } from '../lib/design-capture.mjs';
@@ -27,14 +27,37 @@ test('loadInventory names the entry and field that are invalid', (t) => {
     [{ states: [state({ covers: 'x' })] }, /covers must be an array/],
     [{ states: [], exclusions: [{ unit: 'state:x' }] }, /exclusions\[0\]: needs unit and reason/],
     [{}, /"states" must be an array/],
+    [{ states: [state({ id: 'Modal.notes' })] }, /id must be dotted lowercase/],   // kills uppercase and the ^ anchor
+    [{ states: [state({ id: 'modal.notes!' })] }, /id must be dotted lowercase/],  // kills the $ anchor
+    [{ states: [state({ route: 1 })] }, /route must be a string/],
+    [{ states: [state({ steps: 'x' })] }, /steps must be an array/],
+    [{ states: [state({ target: 1 })] }, /target must be a selector/],
+    [{ states: [], exclusions: [{ reason: 'r' }] }, /exclusions\[0\]: needs unit and reason/],
+    [{ states: [], exclusions: {} }, /"exclusions" must be an array/],
+    [null, /"states" must be an array/],
   ];
   for (const [value, re] of bad) assert.throws(() => loadInventory(inventoryDir(t, value)), re);
   assert.throws(() => loadInventory(inventoryDir(t, '{')), (err) => /is not valid JSON$/.test(err.message) && err.cause instanceof SyntaxError);
 });
 
+test('loadInventory reports a read failure distinctly from a parse failure', (t) => {
+  const dir = inventoryDir(t);
+  // inventory.json as a directory triggers EISDIR, not a SyntaxError; the message must say so.
+  mkdirSync(path.join(dir, 'inventory.json'));
+  assert.throws(
+    () => loadInventory(dir),
+    (err) => /could not be read$/.test(err.message) && !(err.cause instanceof SyntaxError),
+  );
+});
+
 test('checkCoverage reports uncovered units and stale exclusions', () => {
   const inventory = { states: [state()], exclusions: [{ unit: 'hover:gone', reason: 'removed' }, { unit: 'state:debug', reason: 'dev only' }] };
   assert.deepEqual(checkCoverage(['state:modalOpen', 'state:debug', 'state:view'], inventory), { uncovered: ['state:view'], stale: ['hover:gone'] });
+});
+
+test('checkCoverage sorts stale exclusions regardless of inventory order', () => {
+  const inventory = { states: [state()], exclusions: [{ unit: 'state:z', reason: 'r' }, { unit: 'state:a', reason: 'r' }] };
+  assert.deepEqual(checkCoverage([], inventory).stale, ['state:a', 'state:z']);
 });
 
 test('checkCoverage treats unnameable setState and scoped hover units as opaque strings', () => {
