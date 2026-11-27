@@ -50,6 +50,18 @@ test('attribute recognizes each brief form and ignores branch-name lookalikes', 
   assert.equal(attribute('Read-only camp digest. Repo: /x'), null);
 });
 
+test('attribute treats each .superpowers/T<n>/brief-<slug>.txt file as its own unit', () => {
+  assert.deepEqual(
+    attribute('Your full brief is in /r/.superpowers/T74/brief-fe3-notes-app.txt. Read it first'),
+    { unit: 'T74/fe3-notes-app', task: 'T74' },
+  );
+  assert.deepEqual(
+    attribute('Your full brief is in /r/.superpowers/T74/brief-plan-reviewer-fe3c2.txt. Read it first'),
+    { unit: 'T74/plan-reviewer-fe3c2', task: 'T74' },
+  );
+  assert.equal(attribute('see /r/.superpowers/brief-repo-rules.txt for details'), null);
+});
+
 test('taskReport groups a task by role and by unit', (t) => {
   const dir = projects(t, [
     ['agent-a', 'developer', dev('task T74-FE3 x', 4, '2026-11-18')],
