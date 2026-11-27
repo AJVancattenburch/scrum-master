@@ -12,6 +12,8 @@ function tmp(t) {
   return dir;
 }
 const snapshot = (dir) => ['template.html', 'logic.js', ...readdirSync(path.join(dir, 'resources')).map((f) => `resources/${f}`)].map((f) => [f, readFileSync(path.join(dir, f)).toString('base64')]);
+// Swaps a __bundler script's JSON payload for a raw literal, to test what happens when it parses but has the wrong shape.
+const replaceScript = (html, type, literal) => html.replace(new RegExp(`<script type="__bundler/${type}">[\\s\\S]*?</script>`), `<script type="__bundler/${type}">${literal}</script>`);
 
 test('unpackBundle extracts template, logic and sorted, decoded resources', () => {
   const { template, logic, resources } = unpackBundle(makeBundle());
@@ -50,4 +52,15 @@ test('unpackBundle names each missing or corrupt part', () => {
   assert.throws(() => unpackBundle(makeBundle({ manifest: { ...defaultManifest(), 'cccc-3': { mime: 'text/css', data: 'not base64!' } } })), /^Error: manifest entry cccc-3: bad base64$/);
   assert.throws(() => unpackBundle(makeBundle({ manifest: { ...defaultManifest(), 'dddd-4': { mime: 'text/css', compressed: true, data: Buffer.from('plain').toString('base64') } } })), /^Error: manifest entry dddd-4: bad gzip$/);
   assert.throws(() => unpackBundle(makeBundle({ template: '<html></html>' })), /^Error: template has no text\/x-dc logic script$/);
+  assert.throws(() => unpackBundle(replaceScript(makeBundle(), 'manifest', 'null')), /^Error: __bundler\/manifest is not an object$/);
+  assert.throws(() => unpackBundle(replaceScript(makeBundle(), 'template', '5')), /^Error: __bundler\/template is not a string$/);
+  assert.throws(() => unpackBundle(makeBundle({ manifest: { ...defaultManifest(), 'eeee-5': null } })), /^Error: manifest entry eeee-5: not an object$/);
+  assert.throws(() => unpackBundle(makeBundle({ manifest: { ...defaultManifest(), 'ffff-6': { data: Buffer.from('x').toString('base64') } } })), /^Error: manifest entry ffff-6: missing mime$/);
+  // Length-multiple-of-4 with invalid characters: proves the regex clause alone, independent of the length clause.
+  assert.throws(() => unpackBundle(makeBundle({ manifest: { ...defaultManifest(), 'gggg-7': { mime: 'text/css', data: 'not base64!!' } } })), /^Error: manifest entry gggg-7: bad base64$/);
+  // Valid base64 characters at the wrong length: proves the length clause alone, independent of the regex clause.
+  assert.throws(() => unpackBundle(makeBundle({ manifest: { ...defaultManifest(), 'hhhh-8': { mime: 'text/css', data: 'abcde' } } })), /^Error: manifest entry hhhh-8: bad base64$/);
+  // No data field at all: proves the typeof clause alone.
+  assert.throws(() => unpackBundle(makeBundle({ manifest: { ...defaultManifest(), 'iiii-9': { mime: 'text/css' } } })), /^Error: manifest entry iiii-9: bad base64$/);
+  assert.throws(() => unpackBundle(makeBundle({ manifest: { ...defaultManifest(), '../../x': { mime: 'text/css', data: Buffer.from('x').toString('base64') } } })), /^Error: manifest entry \.\.\/\.\.\/x: bad uuid$/);
 });

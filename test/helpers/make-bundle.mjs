@@ -2,10 +2,8 @@ import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 const TEMPLATE = readFileSync(new URL('../fixtures/design/template.html', import.meta.url), 'utf8');
-// Probed artifacts/monitiv/source.html: real bundles escape the slash in "</" as a JSON \u00-style
-// unicode escape, not a bare backslash-slash. Either decodes the same via JSON.parse, but this keeps
-// fixtures byte-shaped like production. Without some escape, the template's own closing script tag
-// would end the outer bundler/template tag early.
+// Matches the real bundle's "</" escape; without one, the template's own closing script tag
+// would end this script early.
 const payload = (value) => JSON.stringify(value).replaceAll('</', '<\\u002F');
 const script = (type, value) => (value === null ? '' : `<script type="__bundler/${type}">${payload(value)}</script>`);
 
