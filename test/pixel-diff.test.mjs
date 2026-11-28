@@ -177,8 +177,11 @@ test('captureState masks selectors', () => withPage(async (page) => {
   assert.equal(compareRegion(plain, masked, { threshold: 0 }).pass, false);
 }));
 
-test('captureState rejects an unknown action', () => withPage(async (page) => {
-  await assert.rejects(captureState(page, side({ steps: [{ action: 'drag', selector: '#open' }] }), VIEW), /^Error: unknown step action: drag$/);
+test('captureState rejects an unknown action, naming the step index and locator', () => withPage(async (page) => {
+  await assert.rejects(
+    captureState(page, side({ steps: [{ action: 'drag', selector: '#open' }] }), VIEW),
+    (err) => /^Error: step 0 \(drag #open\) failed$/.test(String(err)) && /unknown step action: drag/.test(err.cause.message),
+  );
 }));
 
 test('hover and focus steps change the captured state', () => withPage(async (page) => {

@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { checkCoverage, loadInventory } from '../lib/design-capture.mjs';
+import { fileURLToPath } from 'node:url';
+import { CAPTURE_VIEWPORTS, captureAll, checkCoverage, loadInventory, readVersion, specPath, stateDigest } from '../lib/design-capture.mjs';
+import { tempDir } from './helpers/temp-dir.mjs';
 
 const state = (extra = {}) => ({ id: 'modal.notes', kind: 'modal', route: '/', steps: [], target: '.modal', covers: ['state:modalOpen'], ...extra });
 function inventoryDir(t, value) {
@@ -67,4 +69,63 @@ test('checkCoverage treats unnameable setState and scoped hover units as opaque 
     checkCoverage(['state:?abcd1234', 'hover:r.onEnter', 'state:?deadbeef'], inventory),
     { uncovered: ['state:?deadbeef'], stale: [] },
   );
+});
+
+const STATES = fileURLToPath(new URL('./fixtures/states.html', import.meta.url));
+const modal = { id: 'modal.notes', kind: 'modal', route: '/', steps: [{ action: 'click', selector: '#open' }], target: '#modal', mask: ['#note'], covers: [] };
+function designDir(t) {
+  const dir = tempDir(t, 'capture-');
+  copyFileSync(STATES, path.join(dir, 'source.html'));
+  writeFileSync(path.join(dir, 'version.json'), JSON.stringify({ version: 'v1' }));
+  return dir;
+}
+
+test('readVersion names the missing file', (t) => {
+  assert.throws(() => readVersion(tempDir(t, 'nover-')), /no version.json in .*: run design.mjs unpack first/);
+});
+
+test('captureAll writes a png and a {dump, hovers} json per capture viewport, masked text never written', async (t) => {
+  const dir = designDir(t);
+  const { captured, unreachable } = await captureAll({ dir, version: 'v1', inventory: { states: [modal] }, only: null });
+  assert.deepEqual(unreachable, []);
+  assert.deepEqual(captured, ['modal.notes@1440x900', 'modal.notes@1560x940']);
+  for (const vp of CAPTURE_VIEWPORTS) {
+    assert.ok(existsSync(specPath(dir, 'v1', 'modal.notes', vp, 'png')));
+    const spec = JSON.parse(readFileSync(specPath(dir, 'v1', 'modal.notes', vp, 'json'), 'utf8'));
+    assert.ok(spec.dump.elements.length > 0);
+    assert.ok(spec.hovers.some((h) => h.key.includes('Hover me')));
+    assert.doesNotMatch(JSON.stringify(spec), /Patient text/);
+  }
+});
+
+test('captureAll honors only, and reports a failing step as unreachable with its index', async (t) => {
+  const dir = designDir(t);
+  const broken = { ...modal, id: 'modal.broken', steps: [{ action: 'click', selector: '#open' }, { action: 'waitFor', selector: '#nope', state: 'visible' }] };
+  const inventory = { states: [modal, broken] };
+  const { captured, unreachable } = await captureAll({ dir, version: 'v1', inventory, only: ['modal.broken'], stepTimeoutMs: 500 });
+  assert.deepEqual(captured, []);
+  assert.equal(unreachable.length, 2);
+  assert.match(unreachable[0].message, /^step 1 \(waitFor #nope\) failed/);
+});
+
+test('captureAll refuses props variants and unknown only ids', async (t) => {
+  const dir = designDir(t);
+  await assert.rejects(captureAll({ dir, version: 'v1', inventory: { states: [{ ...modal, props: { density: 'Dense' } }] }, only: null }), /modal.notes: props variants are not supported yet/);
+  await assert.rejects(captureAll({ dir, version: 'v1', inventory: { states: [modal] }, only: ['modal.nope'] }), /unknown state id modal.nope/);
+});
+
+test('stateDigest stays within 8 lines and lists root size, colors, type, radii, padding and copy', () => {
+  const el = (key, text, props) => ({ key, role: 'p', text, box: { x: 0, y: 0, width: 10, height: 10 }, props, masked: false });
+  const spec = { dump: { root: { box: { x: 0, y: 0, width: 200, height: 120 } }, elements: [
+    el('h2 Notes', 'Notes', { color: 'rgb(0, 0, 0)', 'background-color': 'rgba(0, 0, 0, 0)', 'font-size': '20px', 'font-weight': '700', 'border-top-left-radius': '4px', 'padding-top': '16px' }),
+    { ...el('p [masked]', '', { color: 'rgb(1, 2, 3)' }), masked: true },
+  ] }, hovers: [] };
+  const lines = stateDigest(spec);
+  assert.ok(lines.length <= 8);
+  assert.equal(lines[0], 'root 200x120');
+  assert.ok(lines.some((l) => l.startsWith('colors:') && l.includes('rgba(0, 0, 0, 1)')));
+  assert.ok(lines.includes('type: 20px/700'));
+  assert.ok(lines.includes('radii: 4px'));
+  assert.ok(lines.includes('padding: 16px'));
+  assert.ok(lines.includes('copy: "Notes"'));
 });
