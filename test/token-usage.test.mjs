@@ -106,7 +106,28 @@ test('baseline takes per-unit medians over units whose last transcript ends in t
   const b = baseline(scanProjects(dir), '2026-11-17', '2026-11-25');
   assert.equal(b.units, 3);
   assert.deepEqual(b.median, { input: 1, cacheWrite: 2, cacheRead: 3, output: 20 });
-  assert.deepEqual(b.turns.developer, { n: 3, p95: 1, max: 1 });
+  // agent-e is unattributed (its firstUserText matches no brief pattern) but its end date
+  // (2026-11-20) falls in the window, so it counts toward turns.developer (n=4) even though it's
+  // excluded from the per-unit median above (I-4).
+  assert.deepEqual(b.turns.developer, { n: 4, p95: 1, max: 1 });
+});
+
+test('baseline folds unattributed subagents into turns so an outlier raises the cap (I-4)', (t) => {
+  const longRun = (day) => [
+    user('Read-only camp digest', `${day}T10:00:00Z`),
+    reply('r-a', usage(1, 0, 0, 1), `${day}T10:01:00Z`),
+    reply('r-b', usage(1, 0, 0, 1), `${day}T10:02:00Z`),
+    reply('r-c', usage(1, 0, 0, 1), `${day}T10:03:00Z`),
+    reply('r-d', usage(1, 0, 0, 1), `${day}T10:04:00Z`),
+    reply('r-e', usage(1, 0, 0, 1), `${day}T10:05:00Z`),
+  ];
+  const dir = projects(t, [
+    ['agent-a', 'tester', dev('task T1 x', 10, '2026-11-17')],
+    ['agent-b', 'tester', longRun('2026-11-20')],
+  ]);
+  const b = baseline(scanProjects(dir), '2026-11-17', '2026-11-25');
+  assert.equal(b.units, 1, 'the unattributed outlier is still excluded from the per-unit median count');
+  assert.deepEqual(b.turns.tester, { n: 2, p95: 5, max: 5 });
 });
 
 test('sessionsByDay reports orchestrator sessions per day', (t) => {
