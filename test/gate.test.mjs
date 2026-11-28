@@ -28,6 +28,23 @@ test('gateSteps adds one fidelity step per state for a design profile and none f
   assert.deepEqual(gateSteps({ worktree: '/wt', profile: gw, taskFile, designScript: '/d.mjs' }).map((s) => s.name), ['diff-audit']);
 });
 
+test('gateSteps fails a design task that names no states unless it declares noStates', (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'gate-task-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const taskFile = path.join(dir, 't.md');
+  const fe = { ...profiles['monitiv-frontend'], name: 'monitiv-frontend', gates: [] };
+  const head = '---\nid: T9\nrepo: monitiv-frontend\nworktree: /wt\nlane: S\n';
+  writeFileSync(taskFile, `${head}---\nx\n`);
+  const [, missing, ...rest] = gateSteps({ worktree: '/wt', profile: fe, taskFile, designScript: '/d.mjs' });
+  assert.equal(missing.name, 'fidelity:states');
+  assert.deepEqual(rest, []);
+  const result = missing.run();
+  assert.equal(result.ok, false);
+  assert.match(result.output, /names no design states.*stage 1, capture.*noStates: <reason>/);
+  writeFileSync(taskFile, `${head}noStates: copy-only change, no new UI\n---\nx\n`);
+  assert.deepEqual(gateSteps({ worktree: '/wt', profile: fe, taskFile, designScript: '/d.mjs' }).map((s) => s.name), ['diff-audit']);
+});
+
 test('runGate runs every step after a failure, writes logs and fails overall', () => {
   const dir = logDir();
   const thrower = { name: 'boom', run: () => { throw new Error('git missing'); } };
