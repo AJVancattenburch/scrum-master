@@ -62,14 +62,10 @@ test('pairElements falls back to role+geometry for a masked app element against 
   assert.deepEqual([missing, extra], [[], []]);
 });
 
-test('diffDumps throws a named error with a TypeError cause for a malformed dump (Task 5 deferred)', () => {
-  const design = dump(undefined); // elements missing, e.g. a hand-edited or stale dump.json
-  const app = dump([el('p Hello', box(0, 0))]);
-  assert.throws(() => diffDumps(design, app), (err) => {
-    assert.match(err.message, /^malformed dump: missing elements or root\.box$/);
-    assert.ok(err.cause instanceof TypeError, 'cause should be the original TypeError');
-    return true;
-  });
+test('diffDumps names the malformed side instead of throwing a bare TypeError', () => {
+  const good = dump([el('p Hello', box(0, 0))]);
+  assert.throws(() => diffDumps(dump(undefined), good), /^Error: malformed design dump: needs an elements array and root\.box$/);
+  assert.throws(() => diffDumps(good, { elements: [] }), /^Error: malformed app dump: needs an elements array and root\.box$/);
 });
 
 test('masked elements pair by geometry only and never emit text', () => {
