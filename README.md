@@ -107,7 +107,7 @@ node bin/pixel-diff.mjs --spec <spec.json> [--threshold <percent, default 1>]
 
 The spec gives one shared `viewport` and, for each side (`artifact`, `app`), the `url`, ordered `steps` to reach the state (`{ "action": "click"|"fill"|"press"|"waitFor"|"hover"|"focus", "selector": "..." }`, or `"role"`/`"name"` instead of `selector`), the `shot` selector of the element to screenshot, and optional `mask` selectors (Playwright `mask`, for note or other free text). Output goes to `.superpowers/pixel-diff/<spec name>/artifact.png`, `app.png` and `diff.png` (gitignored — never commit screenshots of masked patient data). If the two crops differ in size it diffs the overlapping area and reports both sizes instead of crashing. See `.superpowers/pixel-diff/specs/clinical-notes.json` for an example.
 
-Token cost per task, from this project's Claude Code transcripts (deduped by request; malformed lines are counted in the first line):
+Token cost per task, from this project's Claude Code transcripts (deduped by request; skipped lines, split into bad JSON and usage lines without a requestId, are counted in the first line):
 
 ```sh
 node bin/token-report.mjs <task-id>
@@ -137,7 +137,7 @@ node bin/diff-audit.mjs <worktree> [base-ref]
 Unpack a design bundle into the frontend profile's `design` folder (`artifacts/monitiv`), stamp its version and check coverage:
 
 ```sh
-node bin/design.mjs unpack <bundle.html>
+node bin/design.mjs unpack <bundle.html> [--design <dir>]
 ```
 
 It writes `unpacked/template.html`, `unpacked/logic.js`, `unpacked/resources/<uuid>.<ext>` and `version.json`, refuses a non-empty `unpacked/`, and exits 1 listing every coverage unit (`state:<key>`, `hover:<handler>`, `focus:<handler>`) that no `inventory.json` state covers or excludes.

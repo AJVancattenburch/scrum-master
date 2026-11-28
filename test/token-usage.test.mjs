@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attribute, baseline, median, parseTranscript, percentile, scanProjects, sessionsByDay, taskReport } from '../lib/token-usage.mjs';
@@ -144,9 +144,18 @@ test('CLI prints a task report by role and unit', (t) => {
   const dir = projects(t, [['agent-a', 'developer', dev('task T74-FE3 x', 4, '2026-11-18')]]);
   const { code, stdout } = runCli(['T74', '--projects', dir]);
   assert.equal(code, 0);
-  assert.match(stdout, /^malformed lines: 0$/m);
+  assert.match(stdout, /^skipped lines: 0 \(bad JSON 0, usage without requestId 0\)$/m);
   assert.match(stdout, /^ {2}developer {2}input=1 cacheWrite=2 cacheRead=3 output=4 turns=1$/m);
   assert.match(stdout, /^ {2}T74-FE3 {2}input=1/m);
+});
+
+test('CLI breaks "skipped lines" down into bad JSON and usage-without-requestId counts (Minor 7)', (t) => {
+  const dir = projects(t, [['agent-a', 'developer', dev('task T74-FE3 x', 4, '2026-11-18')]]);
+  const noId = JSON.stringify({ type: 'assistant', timestamp: '2026-11-18T10:10:00Z', message: { role: 'assistant', usage: usage(1, 0, 0, 1) } });
+  writeFileSync(path.join(dir, 's1.jsonl'), `${readFileSync(path.join(dir, 's1.jsonl'), 'utf8')}\nnot json\n${noId}`);
+  const { code, stdout } = runCli(['T74', '--projects', dir]);
+  assert.equal(code, 0);
+  assert.match(stdout, /^skipped lines: 2 \(bad JSON 1, usage without requestId 1\)$/m);
 });
 
 test('CLI exits 1 for a task with no transcripts', (t) => {

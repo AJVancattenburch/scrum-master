@@ -38,7 +38,9 @@ if (windowArg) {
 
 try {
   const scan = scanProjects(projectsDir);
-  console.log(`malformed lines: ${scan.malformed}`);
+  // "malformed" previously implied every skipped line was broken JSON, but most are a normal
+  // entry kind (usage lines with no requestId); naming both counts separately is accurate (Minor 7).
+  console.log(`skipped lines: ${scan.malformed} (bad JSON ${scan.badJson}, usage without requestId ${scan.noRequestId})`);
   if (windowArg) {
     const b = baseline(scan, from, to);
     if (!b.units) {

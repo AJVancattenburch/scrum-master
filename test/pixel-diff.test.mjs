@@ -198,6 +198,16 @@ test('captureState dumps the target subtree with masked text removed', () => wit
   assert.ok(!JSON.stringify(dump).includes('Patient'));
 }));
 
+test('an empty role attribute falls back to the tag name instead of producing a role-less key (Minor 6)', () => withPage(async (page) => {
+  const original = readFileSync(new URL('fixtures/states.html', import.meta.url), 'utf8');
+  const emptyRolePath = path.join(tempDir('states-empty-role-'), 'states.html');
+  writeFileSync(emptyRolePath, original.replace('<span id="hov">', '<span id="hov" role="">'));
+  const { dump } = await captureState(page, side({ url: `file://${emptyRolePath}` }), VIEW, { dump: true });
+  const hov = dump.elements.find((e) => e.text === 'Hover me');
+  assert.equal(hov.role, 'span');
+  assert.equal(hov.key, 'span Hover me');
+}));
+
 test('captureState sweep records hover deltas by dump key', () => withPage(async (page) => {
   const { hovers } = await captureState(page, side(), VIEW, { dump: true, sweep: true });
   assert.deepEqual(hovers, [{ key: 'span Hover me', delta: { 'background-color': ['rgb(255, 255, 255)', 'rgb(204, 0, 0)'] } }]);
@@ -223,8 +233,13 @@ test('captureState boxes are root-relative: they survive the root itself moving'
 }));
 
 test('dumps of design and app differ by exactly the changed property', () => withPage(async (page) => {
+  // Derived at test time (à la states-shifted above) rather than kept as a near-duplicate
+  // fixture file that would silently drift from states.html (Minor 3).
+  const original = readFileSync(new URL('fixtures/states.html', import.meta.url), 'utf8');
+  const appPath = path.join(tempDir('states-app-'), 'states.html');
+  writeFileSync(appPath, original.replace('#eef', '#eff'));
   const { dump: design } = await captureState(page, side(), VIEW, { dump: true });
-  const { dump: app } = await captureState(page, side({ url: fixture('states-app.html') }), VIEW, { dump: true });
+  const { dump: app } = await captureState(page, side({ url: `file://${appPath}` }), VIEW, { dump: true });
   assert.deepEqual(diffDumps(design, app), ['dialog Notes background-color design=rgba(238, 238, 255, 1) app=rgba(238, 255, 255, 1)']);
 }));
 
@@ -242,5 +257,12 @@ test('runSpecDiff names a missing spec and a one-sided spec', async () => {
   await assert.rejects(runSpecDiff({ specPath: path.join(dir, 'none.json'), outDir: dir, threshold: 0 }), /^Error: spec not found: /);
   const specPath = path.join(dir, 'half.json');
   writeFileSync(specPath, JSON.stringify({ artifact: side() }));
+  await assert.rejects(runSpecDiff({ specPath, outDir: dir, threshold: 0 }), /needs both "artifact" and "app" sides/);
+});
+
+test('a literal null spec file reports a missing-sides error, not a missing-file error (Minor 1)', async () => {
+  const dir = tempDir('spec-diff-');
+  const specPath = path.join(dir, 'null.json');
+  writeFileSync(specPath, 'null');
   await assert.rejects(runSpecDiff({ specPath, outDir: dir, threshold: 0 }), /needs both "artifact" and "app" sides/);
 });
