@@ -46,7 +46,7 @@ const commands = {
       printError(err);
       process.exit(1);
     }
-    const out = path.join(root, 'tickets', `data-needs-audit-${date}.md`);
+    const out = path.join(process.env.AUDIT_DIR ?? path.join(root, 'tickets'), `data-needs-audit-${date}.md`);
     mkdirSync(path.dirname(out), { recursive: true });
     writeFileSync(out, report);
     console.log(out);
