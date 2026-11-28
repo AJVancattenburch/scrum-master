@@ -22,7 +22,7 @@ test('addItem applies prefixes, sequential ids and defaults', () => {
   assert.deepEqual(addItem(board, 'tasks', { title: 'x' }), { id: 'T1', stage: 'capture', repo: 'frontend', ticket: '', title: 'x' });
   assert.equal(addItem(board, 'tasks', { title: 'y', repo: 'both', stage: 'build' }).id, 'T2');
   assert.equal(addItem(board, 'tasks', { title: 'z', repo: 'scrum-master' }).repo, 'scrum-master');
-  assert.deepEqual(addItem(board, 'dataNeeds', { task: 'T1', field: 'f' }), { id: 'D1', shape: '', likelySource: '', status: 'open', task: 'T1', field: 'f' });
+  assert.deepEqual(addItem(board, 'dataNeeds', { task: 'T1', field: 'f' }), { id: 'D1', shape: '', likelySource: '', status: 'open', spec: '', task: 'T1', field: 'f' });
   assert.deepEqual(addItem(board, 'blockers', { question: 'q?' }), { id: 'B1', task: '', askWho: '', answer: '', status: 'open', question: 'q?' });
   assert.equal(board.tasks.length, 3);
 });
@@ -90,6 +90,19 @@ test('loadBoard returns an empty board when missing and propagates other errors'
   writeFileSync(bad, '{');
   assert.throws(() => loadBoard(bad), SyntaxError);
   assert.throws(() => loadBoard(dir), { code: 'EISDIR' });
+});
+
+test('cleanup items add, set and list, and old boards gain an empty cleanup list', () => {
+  const board = { tasks: [], dataNeeds: [], blockers: [] };
+  const filled = { ...emptyBoard(), ...board };
+  assert.deepEqual(filled.cleanup, []);
+  const c = addItem(filled, 'cleanup', { task: 'T9', item: 'lastSyncedAt not served', state: 'modal.notes', source: 'gate' });
+  assert.equal(c.id, 'C1');
+  assert.equal(c.status, 'open');
+  assert.throws(() => addItem(filled, 'cleanup', { task: 'T9', item: 'x', source: 'chat' }), /source must be one of/);
+  updateItem(filled, 'C1', { status: 'resolved' });
+  assert.deepEqual(listLines(filled, 'cleanup'), ['C1 [resolved] lastSyncedAt not served']);
+  assert.equal(addItem(filled, 'dataNeeds', { task: 'T9', field: 'a.b', spec: 'InsightBridging.followUp' }).spec, 'InsightBridging.followUp');
 });
 
 test('saveBoard writes atomically and round-trips', async () => {

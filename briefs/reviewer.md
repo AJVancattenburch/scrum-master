@@ -8,6 +8,7 @@ Check every rule below explicitly, from `{{standardsPath}}`:
 
 The task the diff must satisfy:
 {{task}}
+{{designStates}}
 
 For each new test, say whether its assertions would fail if the behavior it names broke (status, scope, binds); name every test that couldn't.
 Search the repo for existing code that each new function, component or type duplicates. Check every file's growth in `git -C {{worktree}} diff --numstat {{baseRef}}...HEAD`.

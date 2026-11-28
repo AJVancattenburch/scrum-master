@@ -2,10 +2,9 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBoardServer } from '../lib/board-server.mjs';
-import { BoardError, addItem, listLines, loadBoard, moveTask, saveBoard, updateItem } from '../lib/board-store.mjs';
+import { BOARD_PATH as boardPath, BoardError, addItem, listLines, loadBoard, moveTask, saveBoard, updateItem } from '../lib/board-store.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const boardPath = process.env.BOARD_PATH ?? path.join(root, 'board.json');
 const USAGE = 'usage: board.mjs add <list> k=v… | set <id> k=v… | move <id> <index> | list [list] [--open] | serve [--port N]';
 
 function parsePairs(pairs) {

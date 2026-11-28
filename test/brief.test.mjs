@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -46,6 +46,43 @@ test('parseTask reads fields and body, and rejects bad input as an input error',
     [taskText('monitiv-frontend', 'feature: a b\n'), /feature must not contain/],
   ];
   for (const [text, message] of bad) assert.throws(() => parseTask(text), { code: 'EINPUT', message }, text);
+});
+
+test('parseTask reads indented list fields and rejects stray items and bad state ids', () => {
+  const { fields } = parseTask(taskText('monitiv-frontend', 'states:\n  - modal.notes\n  - drawer.patient\n'));
+  assert.deepEqual(fields.states, ['modal.notes', 'drawer.patient']);
+  assert.throws(() => parseTask(taskText('monitiv-frontend', '  - modal.notes\n')), /list item outside a list field/);
+  assert.throws(() => parseTask(taskText('monitiv-frontend', 'states:\n  - bad id\n')), /state id/);
+  assert.equal(parseTask(taskText('monitiv-frontend', 'note: a: b\n')).fields.note, 'a: b');
+});
+
+function designFixture(t) {
+  const dir = tempDir(t, 'brief-design-');
+  writeFileSync(path.join(dir, 'version.json'), JSON.stringify({ version: 'v1' }));
+  mkdirSync(path.join(dir, 'states', 'v1'), { recursive: true });
+  const dump = { root: { box: { x: 0, y: 0, width: 200, height: 120 } }, elements: [] };
+  writeFileSync(path.join(dir, 'states', 'v1', 'modal.notes@1440x900.json'), JSON.stringify({ dump, hovers: [] }));
+  return dir;
+}
+
+test('designStates points developer, reviewer and plan-reviewer at spec files; gateway gets nothing', (t) => {
+  const dir = designFixture(t);
+  const profile = { ...profiles['monitiv-frontend'], name: 'monitiv-frontend', design: dir };
+  const task = parseTask(taskText('monitiv-frontend', 'states:\n  - modal.notes\n'));
+  const vars = briefVars({ role: 'developer', task, profile, standards: '', standardsPath: '/s', root: ROOT, taskFile: '/t.md' });
+  assert.match(vars.designStates, /modal\.notes: .*states\/v1\/modal\.notes@1440x900\.json, .*modal\.notes@1440x900\.png/);
+  assert.match(vars.designStates, /root 200x120/);
+  for (const role of ['developer', 'reviewer', 'plan-reviewer']) assert.match(template(role), /\{\{designStates\}\}/);
+  const gw = briefVars({ role: 'developer', task, profile: { ...profiles['monitiv-gateway'], name: 'monitiv-gateway' }, standards: '', standardsPath: '/s', root: ROOT, taskFile: '/t.md' });
+  assert.equal(gw.designStates, '');
+});
+
+test('designStates for an uncaptured state is an input error naming id and version', (t) => {
+  const dir = designFixture(t);
+  const profile = { ...profiles['monitiv-frontend'], name: 'monitiv-frontend', design: dir };
+  const task = parseTask(taskText('monitiv-frontend', 'states:\n  - modal.nope\n'));
+  assert.throws(() => briefVars({ role: 'developer', task, profile, standards: '', standardsPath: '/s', root: ROOT, taskFile: '/t.md' }),
+    (err) => err.code === 'EINPUT' && /modal\.nope has no captured spec in version v1/.test(err.message));
 });
 
 test('assertShellLiteral rejects a value a shell would split or expand', () => {

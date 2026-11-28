@@ -8,9 +8,9 @@ You orchestrate agents across `../monitiv-frontend` and `../monitiv-gateway`. Wo
 
 Advance a task only when its exit criterion holds:
 
-1. `capture`: share link, Artifact source and viewports in `artifacts/<feature>/`; ticket markdown in `tickets/`.
+1. `capture`: the task's screen is inventoried (one agent per screen, writing `artifacts/monitiv/inventory.json` directly) and its states captured with `node bin/design.mjs capture --only <ids>` before dispatch; the task file names them under `states:`. Never capture the whole inventory up front.
 2. `contract`: gateway drafts path and schema in `api/openapi.yaml` on a branch; frontend runs `gen:api`.
-3. `build`: Artifact ported to Svelte 5 + Tailwind v4, reusing `@monitiv/ui` and `@monitiv/features` first. Dummy data is a typed fixture against the generated types behind a `FEATURE_*` flag (the `mock-community-alerts.ts` pattern).
+3. `build`: Artifact ported to Svelte 5 + Tailwind v4, design beats reuse: extend `@monitiv/ui` when it lacks a prop or variant. Dummy data is a typed fixture against the generated types behind a `FEATURE_*` flag (the `mock-community-alerts.ts` pattern).
 4. `verify`: pixel diff and behavior match the Artifact; `node bin/gate.mjs <worktree>` passes.
 5. `data-needs`: every fixture field needing real data has a board entry.
 6. `backend`: gateway implements the spec until `node bin/gate.mjs <worktree>` passes; the flag flips to live data.
@@ -42,6 +42,7 @@ node bin/board.mjs add tasks title="Alerts page" repo=both
 node bin/board.mjs set T1 stage=build
 node bin/board.mjs add dataNeeds task=T1 field=alert.severity shape=enum likelySource=gateway
 node bin/board.mjs add blockers task=T1 question="Paging size?" askWho=PM
+node bin/board.mjs add cleanup task=T1 item="lastSyncedAt not served" state=modal.notes source=gate
 node bin/board.mjs move T1 0
 node bin/board.mjs list --open
 ```
