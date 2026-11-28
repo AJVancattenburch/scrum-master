@@ -166,3 +166,21 @@ test('dumps of design and app differ by exactly the changed property', () => wit
   const { dump: app } = await captureState(page, side({ url: `file://${appPath}` }), VIEW, { dump: true });
   assert.deepEqual(diffDumps(design, app), ['dialog Notes background-color design=rgba(238, 238, 255, 1) app=rgba(238, 255, 255, 1)']);
 }));
+test('a bare sc-interp wrapper records its styled parent; placeholders and styled spans do not', () => withPage(async (page) => {
+  const original = readFileSync(new URL('fixtures/states.html', import.meta.url), 'utf8');
+  const interpPath = path.join(tempDir('states-interp-'), 'states.html');
+  writeFileSync(interpPath, original.replace('<span id="hov">Hover me</span>', [
+    '<span style="display: block; padding: 0 8px; background: #eee">Count <span class="sc-interp">3</span></span>',
+    '<span class="sc-interp sc-missing">x</span>',
+    '<span class="sc-interp" style="color: red">y</span>',
+    '<button style="width: 28px; height: 28px"><span style="display: block; width: 12px; height: 12px; background: #c00"></span></button>',
+    '<button style="width: 28px; height: 28px" class="i"></button><style>.i::before { content: "+" }</style>',
+  ].join('')));
+  const { dump } = await captureState(page, side({ url: `file://${interpPath}` }), VIEW, { dump: true });
+  const find = (key) => dump.elements.find((e) => e.key === key);
+  const { interp } = find('span 3');
+  assert.deepEqual([interp.parent, interp.role, interp.text, interp.box.width, interp.props['padding-left']], [dump.elements.indexOf(find('span Count')), 'span', 'Count 3', 200, '8px']);
+  assert.deepEqual([find('span x').interp, find('span y').interp], [undefined, undefined]);
+  assert.deepEqual(dump.elements.filter((e) => e.textless).map((e) => e.key), ['dialog Notes', 'button', 'span']);
+  assert.deepEqual([find('input Search').textless, find('span Count').textless], [false, false]);
+}));
