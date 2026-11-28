@@ -21,8 +21,8 @@ test('all four buckets', () => {
 
 test('camp links by D-id and task id, open ajv items only', async () => {
   const { loadCamp } = await import(path.join(FIX, 'camp/scripts/camp/load.js'));
-  assert.deepEqual(campLinks(need('D2', 'f'), loadCamp()), { linked: ['AJV-1'], related: [] });
-  assert.deepEqual(campLinks(need('D1', 'f'), loadCamp()), { linked: [], related: ['AJV-1'] });
+  assert.deepEqual(campLinks(need('D2', 'f'), loadCamp().items), { linked: ['AJV-1'], related: [] });
+  assert.deepEqual(campLinks(need('D1', 'f'), loadCamp().items), { linked: [], related: ['AJV-1'] });
 });
 
 test('report: manual-check first line, open needs only, missing paths are errors', async () => {
