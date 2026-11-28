@@ -5,8 +5,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test",
-    "board": "node bin/board.mjs serve"
+    "test": "node --test"
   },
   "devDependencies": {
     "pixelmatch": "^8.0.0",

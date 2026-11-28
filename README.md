@@ -74,38 +74,7 @@ Start the orchestrator. `bin/start` opens (or reattaches to) the tmux session `s
 bin/start
 ```
 
-Open the board at http://localhost:4317 (`node bin/board.mjs serve --port N` for another port). `GET /board.json` returns the tasks, data needs and blockers, plus `stages`.
-
-```sh
-npm run board
-```
-
-Add an Artifact under `artifacts/<feature>/`:
-
-- `link.txt`: the Artifact share link (required).
-- `source.jsx`: the Artifact source.
-- `config.json` (optional; defaults shown). `hide` masks selectors in both captures, `remove` takes them out of the layout, and `navigate` clicks selectors in order on the Artifact only:
-  ```json
-  { "viewports": [{ "width": 1440, "height": 900 }, { "width": 390, "height": 844 }], "threshold": 0.001, "hide": [], "remove": [], "navigate": [] }
-  ```
-
 Put ticket markdown in `tickets/`.
-
-Pixel-diff a local route against the Artifact:
-
-```sh
-node bin/pixel-diff.mjs <feature> http://localhost:<port>/<route>
-```
-
-It prints one line per viewport (`1440x900  0.0123%  PASS  artifacts/<feature>/diff-1440x900.png`) and exits 1 if any viewport fails. The first capture is cached as `baseline-WxH.png`; if the link is unreachable the cached baseline is used and the line ends with `(baseline)`. Delete `baseline-*.png` when the Artifact is intentionally updated.
-
-Pixel-diff an interactive state (a modal or drawer opened by clicks) between the Artifact and a local route, using a spec file:
-
-```sh
-node bin/pixel-diff.mjs --spec <spec.json> [--threshold <percent, default 1>]
-```
-
-The spec gives one shared `viewport` and, for each side (`artifact`, `app`), the `url`, ordered `steps` to reach the state (`{ "action": "click"|"fill"|"press"|"waitFor"|"hover"|"focus", "selector": "..." }`, or `"role"`/`"name"` instead of `selector`), the `shot` selector of the element to screenshot, and optional `mask` selectors (Playwright `mask`, for note or other free text). Output goes to `.superpowers/pixel-diff/<spec name>/artifact.png`, `app.png` and `diff.png` (gitignored — never commit screenshots of masked patient data). If the two crops differ in size it diffs the overlapping area and reports both sizes instead of crashing. See `.superpowers/pixel-diff/specs/clinical-notes.json` for an example.
 
 Token cost per task, from this project's Claude Code transcripts (deduped by request; skipped lines, split into bad JSON and usage lines without a requestId, are counted in the first line):
 
@@ -122,10 +91,10 @@ Brief a helper from a task file (front matter `id`, `repo`, `worktree`, `lane`; 
 node bin/brief.mjs <developer|reviewer|tester|team-lead> tickets/tasks/<id>.md
 ```
 
-Gate a worktree with its repo's diff-audit, checks and pixel diffs. It prints a short PASS/FAIL summary, writes step logs under `.superpowers/gate/`, and exits 0 pass, 1 fail, 2 input or infrastructure error:
+Gate a worktree with its repo's diff-audit and checks, plus the fidelity steps for every state named in a task file's `states:`. It prints a short PASS/FAIL summary, writes step logs under `.superpowers/gate/`, and exits 0 pass, 1 fail, 2 input or infrastructure error. Omitting `--task` skips the fidelity steps:
 
 ```sh
-node bin/gate.mjs <worktree> [--feature <name> --url <url>]...
+node bin/gate.mjs <worktree> [--task <task-file>]
 ```
 
 Audit only the comment and net file-growth (added minus removed lines) rules against `origin/<baseBranch>` (or a given ref):
@@ -149,6 +118,14 @@ node bin/design.mjs capture [--only <id>[,<id>...]]
 ```
 
 It writes `states/<version>/<id>@<width>x<height>.png` and `.json` (the element dump plus hover sweep) at 1440x900 and 1560x940 per state. Without `--only` it also enforces the whole-design coverage check, exiting 1 on any uncovered or unexcluded coverage unit; `--only <ids>` skips that check, so a task can capture just the screens it names before every screen is inventoried. Exit codes: 0 every named state captured, 1 an unreachable state, a coverage gap, or any other error (a missing `version.json`, a missing `unpacked/`, a `props` variant); 2 a usage error.
+
+Check one captured state's fidelity (style, hover and pixel) against the running app, deviations in the task file excepted:
+
+```sh
+node bin/design.mjs fidelity <task-file> <state>
+```
+
+It reads the state's captured spec and `appUrl` from the matching repo profile, diffs it against the app, and writes `<state>.diff.png` under `.superpowers/fidelity/<task-id>/`. Exit codes: 0 pass, 1 the state is unreachable in the app or a style/hover/pixel message is undeviated, 2 a usage or input error (bad state name, no `appUrl`, no inventory entry, no captured spec, app unreachable).
 
 `bin/stop-gate.mjs` runs as the `SubagentStop` hook for developers (`.claude/settings.json`). It blocks a developer whose report lacks a `WORKTREE:` line, whose worktree has uncommitted work, or whose diff-audit fails, up to twice; then it writes `.superpowers/stop-gate/<agent>.failed`.
 

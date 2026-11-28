@@ -1,11 +1,7 @@
 #!/usr/bin/env node
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { createBoardServer } from '../lib/board-server.mjs';
 import { BOARD_PATH as boardPath, BoardError, addItem, listLines, loadBoard, moveTask, saveBoard, updateItem } from '../lib/board-store.mjs';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const USAGE = 'usage: board.mjs add <list> k=v… | set <id> k=v… | move <id> <index> | list [list] [--open] | serve [--port N]';
+const USAGE = 'usage: board.mjs add <list> k=v… | set <id> k=v… | move <id> <index> | list [list] [--open]';
 
 function parsePairs(pairs) {
   return Object.fromEntries(pairs.map((pair) => {
@@ -29,14 +25,6 @@ const commands = {
   list: (...args) => {
     const [list] = args.filter((arg) => arg !== '--open');
     for (const line of listLines(loadBoard(boardPath), list, args.includes('--open'))) console.log(line);
-  },
-  serve: (flag, port = '4317') => {
-    if (flag !== undefined && flag !== '--port') throw new BoardError(USAGE);
-    const repos = process.env.BOARD_REPOS
-      ? process.env.BOARD_REPOS.split(',').map((repoPath) => path.resolve(repoPath.trim()))
-      : ['../monitiv-frontend', '../monitiv-gateway'].map((rel) => path.resolve(root, rel));
-    const server = createBoardServer({ boardPath, htmlPath: path.join(root, 'board', 'index.html'), port: Number(port), repos });
-    server.on('listening', () => console.log(`http://localhost:${server.address().port}`));
   },
 };
 
