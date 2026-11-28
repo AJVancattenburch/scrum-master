@@ -1,14 +1,32 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { captureAll } from '../lib/design-capture.mjs';
 import { makeBundle } from './helpers/make-bundle.mjs';
 import { runCli as runCliHelper } from './helpers/run-cli.mjs';
 import { tempDir } from './helpers/temp-dir.mjs';
 
 const BIN = fileURLToPath(new URL('../bin/design.mjs', import.meta.url));
-const runCli = (args) => runCliHelper(BIN, args);
+const runCli = (args, env) => runCliHelper(BIN, args, env);
+const execFileAsync = promisify(execFile);
+// The fidelity tests serve the app from an in-process http server that the CLI's own
+// reachability fetch() must hit; execFileSync (used everywhere else in this file) blocks the
+// parent's event loop for the whole child run, which would deadlock that fetch against our own
+// server, so fidelity spawns the CLI asynchronously instead (I note this since it diverges from
+// runCli above).
+async function runFidelityCli(args, env) {
+  try {
+    const { stdout } = await execFileAsync(process.execPath, [BIN, ...args], { encoding: 'utf8', env: env ? { ...process.env, ...env } : process.env });
+    return { stdout, code: 0 };
+  } catch (err) {
+    return { stdout: err.stdout ?? '', stderr: err.stderr ?? '', code: err.code };
+  }
+}
 function setup(t, inventory) {
   const dir = tempDir(t, 'design-cli-');
   writeFileSync(path.join(dir, 'bundle.html'), makeBundle());
@@ -112,4 +130,92 @@ test('capture rejects unknown ids with exit 2 and runs without a coverage check 
   const { code, stdout } = runCli(['capture', '--only', 'modal.notes', '--design', dir]);
   assert.equal(code, 0, stdout);
   assert.match(stdout, /^captured modal.notes@1440x900$/m);
+});
+
+// `fidelity` resolves its design dir and appUrl the same way `unpack`/`capture` do: via designProfile(),
+// so --design and --app-url stand in for a repo profile without touching config/repos.json.
+const FIDELITY_STATES = fileURLToPath(new URL('./fixtures/states.html', import.meta.url));
+const fidelityModal = { id: 'modal.notes', kind: 'modal', route: '', steps: [{ action: 'click', selector: '#open' }], target: '#modal', mask: ['#note'], covers: [] };
+const taskText = (extra = '') => `---\nid: T9\nrepo: monitiv-frontend\nworktree: /abs/wt\nlane: M\nstates:\n  - modal.notes\n${extra}---\n## Goal\nDo it.\n`;
+
+async function fidelityDesignDir(t) {
+  const dir = tempDir(t, 'fidelity-cli-');
+  copyFileSync(FIDELITY_STATES, path.join(dir, 'source.html'));
+  writeFileSync(path.join(dir, 'version.json'), JSON.stringify({ version: 'v1' }));
+  writeFileSync(path.join(dir, 'inventory.json'), JSON.stringify({ states: [fidelityModal] }));
+  await captureAll({ dir, version: 'v1', inventory: { states: [fidelityModal] }, only: ['modal.notes'] });
+  return dir;
+}
+
+// fetch() can't reach a file:// URL (unlike Playwright's page.goto in compareFixture, used
+// elsewhere), so fidelity's own reachability probe needs the app served over real HTTP.
+function fidelityApp(t, html) {
+  return new Promise((resolve) => {
+    const server = createServer((req, res) => res.end(html));
+    server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}/`));
+    t.after(() => server.close());
+  });
+}
+
+function fidelityTaskFile(dir, extra) {
+  const taskFile = path.join(dir, 'task.md');
+  writeFileSync(taskFile, taskText(extra));
+  return taskFile;
+}
+
+test('fidelity exits 0 and prints PASS when the app matches the captured spec', async (t) => {
+  const dir = await fidelityDesignDir(t);
+  const appUrl = await fidelityApp(t, readFileSync(FIDELITY_STATES, 'utf8'));
+  const taskFile = fidelityTaskFile(dir);
+  const { code, stdout } = await runFidelityCli(['fidelity', taskFile, 'modal.notes', '--design', dir, '--app-url', appUrl]);
+  assert.equal(code, 0, stdout);
+  assert.match(stdout, /^fidelity modal\.notes: PASS \(0 messages, 0 deviated, pixel 0\.00%\)$/m);
+});
+
+test('fidelity exits 1 and prints a FAIL line when the app differs from the design', async (t) => {
+  const dir = await fidelityDesignDir(t);
+  const changed = readFileSync(FIDELITY_STATES, 'utf8').replace('background: #eef', 'background: #111');
+  const appUrl = await fidelityApp(t, changed);
+  const taskFile = fidelityTaskFile(dir);
+  const { code, stdout } = await runFidelityCli(['fidelity', taskFile, 'modal.notes', '--design', dir, '--app-url', appUrl]);
+  assert.equal(code, 1, stdout);
+  assert.match(stdout, /^fidelity modal\.notes: FAIL \(\d+ messages, 0 deviated, pixel \d+\.\d\d%\)$/m);
+  assert.match(stdout, /^FAIL .*background-color design=.+ app=.+$/m);
+});
+
+test('fidelity exits 2 for a state not among the task\'s states', async (t) => {
+  const dir = await fidelityDesignDir(t);
+  const appUrl = await fidelityApp(t, readFileSync(FIDELITY_STATES, 'utf8'));
+  const taskFile = fidelityTaskFile(dir);
+  const { code, stderr } = await runFidelityCli(['fidelity', taskFile, 'modal.nope', '--design', dir, '--app-url', appUrl]);
+  assert.equal(code, 2, stderr);
+  assert.match(stderr, /state modal\.nope is not among task T9's states: modal\.notes/);
+});
+
+test('fidelity exits 2 when the app is unreachable at appUrl', async (t) => {
+  const dir = await fidelityDesignDir(t);
+  const taskFile = fidelityTaskFile(dir);
+  const { code, stderr } = await runFidelityCli(['fidelity', taskFile, 'modal.notes', '--design', dir, '--app-url', 'http://127.0.0.1:1/']);
+  assert.equal(code, 2, stderr);
+  assert.match(stderr, /app not reachable at http:\/\/127\.0\.0\.1:1\/: start the app per the repo's CLAUDE.md/);
+});
+
+test('fidelity reports every current failure as deviated and exits 0 once each is covered by an open cleanup item', async (t) => {
+  const dir = await fidelityDesignDir(t);
+  const changed = readFileSync(FIDELITY_STATES, 'utf8').replace('background: #eef', 'background: #111');
+  const appUrl = await fidelityApp(t, changed);
+  const plainTaskFile = fidelityTaskFile(dir);
+  const first = await runFidelityCli(['fidelity', plainTaskFile, 'modal.notes', '--design', dir, '--app-url', appUrl]);
+  assert.equal(first.code, 1, first.stdout);
+  const messages = [...first.stdout.matchAll(/^FAIL (.+)$/gm)].map((m) => m[1]);
+  assert.ok(messages.length > 0, first.stdout);
+
+  const boardPath = path.join(dir, 'board.json');
+  writeFileSync(boardPath, JSON.stringify({ cleanup: [{ id: 'C1', task: 'T9', item: 'known gap', status: 'open' }] }));
+  const deviations = `deviations:\n${messages.map((m) => `  - modal.notes | technical-limit | ${m} | C1 | known gap\n`).join('')}`;
+  const devTaskFile = fidelityTaskFile(dir, deviations);
+  const second = await runFidelityCli(['fidelity', devTaskFile, 'modal.notes', '--design', dir, '--app-url', appUrl], { BOARD_PATH: boardPath });
+  assert.equal(second.code, 0, second.stdout);
+  assert.match(second.stdout, /^fidelity modal\.notes: PASS \(\d+ messages, \d+ deviated/m);
+  for (const m of messages) assert.ok(second.stdout.includes(`deviated ${m}`), second.stdout);
 });
