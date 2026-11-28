@@ -8,15 +8,15 @@ You orchestrate agents across `../monitiv-frontend` and `../monitiv-gateway`. Wo
 
 Advance a task only when its exit criterion holds:
 
-1. `capture`: the task's screen is inventoried (one agent per screen, writing `artifacts/monitiv/inventory.json` directly) and its states captured with `node bin/design.mjs capture --only <ids>` before dispatch; the task file names them under `states:`. Never capture the whole inventory up front.
+1. `capture`: the task's screen is inventoried (one agent per screen, writing `artifacts/monitiv/inventory.json` directly; entry and `app-recipes.json` shapes in README) and its states captured with `node bin/design.mjs capture --only <ids>` before dispatch; the task file names them under `states:`. Never capture the whole inventory up front.
 2. `contract`: gateway drafts path and schema in `api/openapi.yaml` on a branch; frontend runs `gen:api`.
 3. `build`: Artifact ported to Svelte 5 + Tailwind v4, design beats reuse: extend `@monitiv/ui` when it lacks a prop or variant. Dummy data is a typed fixture against the generated types behind a `FEATURE_*` flag (the `mock-community-alerts.ts` pattern).
-4. `verify`: the fidelity steps of `node bin/gate.mjs <worktree> --task <task-file>` pass, deviations excepted; behavior matches the design.
+4. `verify`: start the app from the worktree with its profile's `appStart` command (`config/repos.json`), which pins the port (`--strictPort`) so a stale server from another checkout can't be gated by mistake; if the developer reports the app reaching a state by a different route, steps or target than the design bundle, add an `app-recipes.json` entry for it (shape in README) before gating; then the fidelity steps of `node bin/gate.mjs <worktree> --task <task-file>` pass, deviations excepted; behavior matches the design.
 5. `data-needs`: every fixture field needing real data has a board entry.
 6. `backend`: gateway implements the spec until `node bin/gate.mjs <worktree>` passes; the flag flips to live data.
 7. `done`
 
-Deviations: only you write them, in the task file's `deviations:` list (`state | kind | message | C<n> | reason[ | approvedBy: …]`), each with an open board `cleanup` item. `data-gap` and `technical-limit` need no approval. `visual` needs Brookie: build to the design anyway; only if impossible, draft a camp item in `../wagon-circle/ajv/requests/`, block the task on it, and record `approvedBy` only from the camp resolution or the user's word in chat. Never write to wagon-circle `designs/`.
+Deviations: only you write them, in the task file's `deviations:` list (`state | kind | message | C<n> | reason[ | approvedBy: …]`; message = the fidelity line without its leading `FAIL `), each with an open board `cleanup` item. `data-gap` and `technical-limit` need no approval. `visual` needs Brookie: build to the design anyway; only if impossible, draft a camp item in `../wagon-circle/ajv/requests/`, block the task on it, and record `approvedBy` only from the camp resolution or the user's word in chat. Never write to wagon-circle `designs/`.
 
 ## Team
 

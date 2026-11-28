@@ -286,7 +286,8 @@ test('the gateway has no tester: briefing one fails and its lead never runs one'
 
 test('the tester skips the gate when the orchestrator already passed it on HEAD, and runs it at most once', () => {
   const plain = brief('tester', 'monitiv-frontend');
-  assert.match(plain, /1\. Run `node \/abs\/sm\/bin\/gate\.mjs \/abs\/wt --task \/abs\/sm\/tickets\/tasks\/T9\.md`\. Paste its summary as-is\. Run the gate at most once\./);
+  const fe = profiles['monitiv-frontend'];
+  assert.ok(plain.includes(`1. Start \`${fe.appStart}\` in the background from \`/abs/wt\` before the gate; it must serve ${fe.appUrl}; stop it once the gate finishes. Run \`node /abs/sm/bin/gate.mjs /abs/wt --task /abs/sm/tickets/tasks/T9.md\`. Paste its summary as-is. Run the gate at most once.`));
   const gated = brief('tester', 'monitiv-frontend', 'gatedSha: 32bc226\n');
   assert.match(gated, /already passed the gate at 32bc226\. Run `git -C \/abs\/wt rev-parse HEAD`: if it starts with 32bc226, skip the gate/);
   assert.match(gated, /Run the gate at most once\./);

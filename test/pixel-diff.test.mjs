@@ -30,7 +30,7 @@ function tempDir(prefix) {
 
 const VIEW = { width: 400, height: 300 };
 const open = { action: 'click', selector: '#open' };
-const side = (extra = {}) => ({ url: fixture('states.html'), steps: [open], shot: '#modal', ...extra });
+const side = (extra = {}) => ({ url: fixture('states.html'), steps: [open], target: '#modal', ...extra });
 
 async function withPage(fn) {
   const browser = await chromium.launch();
@@ -76,7 +76,7 @@ test('compareRegion reports no size mismatch for equal sizes', () => {
   assert.equal(compareRegion(solidPng(4, 4), solidPng(4, 4), { threshold: 0 }).sizeMismatch, null);
 });
 
-test('captureState replays steps and screenshots the shot element', () => withPage(async (page) => {
+test('captureState replays steps and screenshots the target element', () => withPage(async (page) => {
   const { png } = await captureState(page, side(), VIEW);
   assert.equal(PNG.sync.read(png).width, 234);
 }));

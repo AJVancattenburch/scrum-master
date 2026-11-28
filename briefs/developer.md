@@ -18,7 +18,7 @@ Run each command exactly as written; do not compose shell variables, pipes or lo
 If you stop with no commits and a clean tree, skip both steps below and report the blocker at once.
 Before reporting, in this order:
 1. Run `{{auditCommand}}` and fix every blocking finding.
-2. Run `{{gateCommand}}` once, as your last command, exactly as written with no pipe, so its exit code shows. After it passes, make no more commits. If it fails, fix the cause and rerun only the gate.
+2. {{appStartStep}}Run `{{gateCommand}}` once, as your last command, exactly as written with no pipe, so its exit code shows. After it passes, make no more commits. If it fails, fix the cause and rerun only the gate.
 
 Stop and report instead of continuing if:
 {{escalations}}

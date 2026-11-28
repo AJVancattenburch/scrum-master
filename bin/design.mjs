@@ -111,7 +111,7 @@ async function fidelity(taskFile, state) {
     // step until the gate's 15-minute STEP_TIMEOUT_MS instead of failing fast as unreachable.
     await fetch(appUrl, { signal: AbortSignal.timeout(5000) });
   } catch (cause) {
-    const unreachable = new Error(`app not reachable at ${appUrl}: start the app per the repo's CLAUDE.md`, { cause });
+    const unreachable = new Error(`app not reachable at ${appUrl}: start the app per CLAUDE.md stage 4 (its profile's appStart command, from the worktree)`, { cause });
     unreachable.code = 'EINPUT';
     throw unreachable;
   }

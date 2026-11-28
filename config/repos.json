@@ -9,9 +9,10 @@
     ],
     "design": "artifacts/monitiv",
     "appUrl": "http://localhost:5174",
+    "appStart": "pnpm dev:insight -- --strictPort",
     "audit": { "codeExtensions": ["js", "mjs", "ts", "mts", "svelte"], "maxCommentRun": 2, "maxFileGrowth": 200, "phiTag": "data classification", "generated": ["packages/api-client/src/types/api.ts"] },
     "verification": [
-      "Start the app per the repo's CLAUDE.md before the gate; the gate's fidelity steps must pass, deviations excepted. Drive behavior the states don't cover: outside click, keyboard, live mode.",
+      "Start the app with this profile's appStart command (CLAUDE.md stage 4) before the gate; the gate's fidelity steps must pass, deviations excepted. Drive behavior the states don't cover: outside click, keyboard, live mode.",
       "Compare behavior with the task's prototype source: interactions, states, empty and error cases."
     ],
     "developerRules": [
