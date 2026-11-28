@@ -4,7 +4,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
-import { bucketNeed, campLinks, runDataAudit } from '../lib/data-needs-audit.mjs';
+import { auditReport, bucketNeed, campLinks, runDataAudit } from '../lib/data-needs-audit.mjs';
 
 const FIX = fileURLToPath(new URL('./fixtures/audit/', import.meta.url));
 const { schemas } = yaml.load(readFileSync(path.join(FIX, 'openapi.yaml'), 'utf8')).components;
@@ -33,4 +33,11 @@ test('report: manual-check first line, open needs only, missing paths are errors
   assert.doesNotMatch(md, /D7/);
   await assert.rejects(runDataAudit({ board, gatewayRoot: '/nope', campRoot: path.join(FIX, 'camp'), date: 'd' }), /cannot read OpenAPI spec \/nope\/api\/openapi\.yaml/);
   await assert.rejects(runDataAudit({ board, gatewayRoot: FIX, campRoot: '/nope', date: 'd', openapiPath: path.join(FIX, 'openapi.yaml') }), /cannot load camp loader \/nope\/scripts\/camp\/load\.js/);
+});
+
+test('report escapes a pipe inside a field so the row keeps its columns', () => {
+  const report = auditReport({ needs: [need('D3', 'goal.status met|unmet')], schemas: {}, items: [], date: '2026-01-01' });
+  const row = report.split('\n').find((l) => l.startsWith('| D3 '));
+  assert.match(row, /met\\\|unmet/);
+  assert.equal(row.split(/(?<!\\)\|/).length, 8);
 });
