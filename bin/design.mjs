@@ -104,7 +104,9 @@ async function fidelity(taskFile, state) {
   const specJson = specPath(dir, version, state, GATE_VIEWPORT, 'json');
   if (!existsSync(specJson)) throw inputError(`state ${state} has no captured spec in version ${version}; run design.mjs capture --only ${state}`);
   try {
-    await fetch(appUrl);
+    // M5: a dev server that accepts the connection and then hangs would otherwise block this
+    // step until the gate's 15-minute STEP_TIMEOUT_MS instead of failing fast as unreachable.
+    await fetch(appUrl, { signal: AbortSignal.timeout(5000) });
   } catch (cause) {
     const unreachable = new Error(`app not reachable at ${appUrl}: start the app per the repo's CLAUDE.md`, { cause });
     unreachable.code = 'EINPUT';
