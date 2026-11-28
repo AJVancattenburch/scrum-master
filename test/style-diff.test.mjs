@@ -105,3 +105,24 @@ test('diffHovers reports a prop that only the app changes on hover', () => {
   } }];
   assert.deepEqual(diffHovers(design, app), ['span Go hover color design=unchanged app=rgba(255, 255, 255, 1)']);
 });
+
+const propDiff = (dProps, aProps) => diffDumps(dump([el('p Hi', box(0, 0), dProps)]), dump([el('p Hi', box(0, 0), aProps)]));
+
+test('font-family compares the first family only, case- and quote-insensitively', () => {
+  assert.deepEqual(propDiff({ 'font-family': 'Inter, "SF Pro Text", sans-serif' }, { 'font-family': '"inter", "SF Pro Text", Roboto, sans-serif' }), []);
+  assert.deepEqual(propDiff({ 'font-family': 'Inter, sans-serif' }, { 'font-family': 'Roboto, Inter, sans-serif' }), ['p Hi font-family design=Inter, sans-serif app=Roboto, Inter, sans-serif']);
+});
+
+test('letter-spacing normal equals 0px but not a real spacing', () => {
+  assert.deepEqual(propDiff({ 'letter-spacing': 'normal' }, { 'letter-spacing': '0px' }), []);
+  assert.deepEqual(propDiff({ 'letter-spacing': 'normal' }, { 'letter-spacing': '1px' }), ['p Hi letter-spacing design=normal app=1px']);
+});
+
+test('border style and color are skipped per side only when both widths are 0', () => {
+  const top = (width, style, color) => ({ 'border-top-width': width, 'border-top-style': style, 'border-top-color': color });
+  assert.deepEqual(propDiff(top('0px', 'none', 'rgb(30, 30, 30)'), top('0px', 'solid', 'rgb(0, 0, 0)')), []);
+  assert.deepEqual(propDiff(top('1px', 'solid', 'rgb(30, 30, 30)'), top('1px', 'dashed', 'rgb(0, 0, 0)')), [
+    'p Hi border-top-style design=solid app=dashed',
+    'p Hi border-top-color design=rgba(30, 30, 30, 1) app=rgba(0, 0, 0, 1)',
+  ]);
+});
