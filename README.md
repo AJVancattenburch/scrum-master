@@ -129,7 +129,7 @@ Check one captured state's fidelity (style, hover and pixel) against the running
 node bin/design.mjs fidelity <task-file> <state>
 ```
 
-It reads the state's captured spec and `appUrl` from the matching repo profile, diffs it against the app, and writes `<state>.diff.png` under `.superpowers/fidelity/<task-id>/`. Exit codes: 0 pass, 1 the state is unreachable in the app or a style/hover/pixel message is undeviated, 2 a usage or input error (bad state name, no `appUrl`, no inventory entry, no captured spec, app unreachable).
+It reads the state's captured spec and `appUrl` from the matching repo profile, diffs it against the app, and writes `<state>.diff.png` under `.superpowers/fidelity/<task-id>/`. The style diff treats the design runtime's bare `{{ }}` wrapper (`<span class="sc-interp">`) as part of its parent unless the app reproduces the wrapper, and skips `font-size` and `text-align` on an element that renders no text of its own on both sides; both need a spec captured after this behavior landed, so recapture a state (`capture --only <id>`) to get them. Exit codes: 0 pass, 1 the state is unreachable in the app or a style/hover/pixel message is undeviated, 2 a usage or input error (bad state name, no `appUrl`, no inventory entry, no captured spec, app unreachable).
 
 Compare a captured design version against a previous one, writing a markdown report of added, removed and changed states plus coverage-unit changes:
 

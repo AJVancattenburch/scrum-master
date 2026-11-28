@@ -126,3 +126,43 @@ test('border style and color are skipped per side only when both widths are 0', 
     'p Hi border-top-color design=rgba(30, 30, 30, 1) app=rgba(0, 0, 0, 1)',
   ]);
 });
+
+test('font-size and text-align are skipped only when both sides render no text of their own', () => {
+  const ua = { 'font-size': '13.3333px', 'text-align': 'left' };
+  const preflight = { 'font-size': '16px', 'text-align': 'center' };
+  const dot = (props, extra) => dump([el('button Sep 3', box(0, 0), props, extra)]);
+  assert.deepEqual(diffDumps(dot(ua, { textless: true }), dot(preflight, { textless: true })), []);
+  const both = ['button Sep 3 font-size design=13.5px app=16px', 'button Sep 3 text-align design=left app=center'];
+  assert.deepEqual(diffDumps(dot(ua, { textless: false }), dot(preflight, { textless: true })), both);
+  assert.deepEqual(diffDumps(dot(ua), dot(preflight)), both);
+});
+
+test('a textless element still reports a real padding or color difference', () => {
+  const dot = (props) => dump([el('span', box(0, 0), props, { textless: true })]);
+  assert.deepEqual(diffDumps(dot({ 'padding-left': '0px', 'background-color': 'rgb(224, 168, 0)' }), dot({ 'padding-left': '4px', 'background-color': 'rgb(20, 128, 74)' })), [
+    'span background-color design=rgba(224, 168, 0, 1) app=rgba(20, 128, 74, 1)',
+    'span padding-left design=0px app=4px',
+  ]);
+});
+
+const pill = (props = {}) => ({ 'padding-left': '8px', 'background-color': 'rgb(238, 240, 243)', ...props });
+const interpDesign = () => dump([
+  el('span', box(205, 353, 24, 22), pill(), { textless: true }),
+  el('span 3', box(213, 358, 8, 12), {}, { interp: { parent: 0, role: 'span', text: '3', box: box(205, 353, 24, 22), props: { color: 'rgb(0, 0, 0)', ...pill() } } }),
+]);
+
+test('an interpolation wrapper folds into its parent when the app styles the text element itself', () => {
+  assert.deepEqual(diffDumps(interpDesign(), dump([el('span 3', box(206, 353, 24, 22), pill())])), []);
+});
+
+test('an interpolation wrapper the app reproduces is compared as is', () => {
+  const app = dump([el('span', box(205, 353, 24, 22), pill(), { textless: true }), el('span 3', box(213, 358, 8, 12))]);
+  assert.deepEqual(diffDumps(interpDesign(), app), []);
+});
+
+test('a folded interpolation wrapper still reports a real padding or color difference', () => {
+  assert.deepEqual(diffDumps(interpDesign(), dump([el('span 3', box(206, 353, 24, 22), pill({ 'padding-left': '4px', 'background-color': 'rgb(255, 0, 0)' }))])), [
+    'span 3 background-color design=rgba(238, 240, 243, 1) app=rgba(255, 0, 0, 1)',
+    'span 3 padding-left design=8px app=4px',
+  ]);
+});
