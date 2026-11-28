@@ -1,7 +1,14 @@
 #!/usr/bin/env node
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { BOARD_PATH as boardPath, BoardError, addItem, listLines, loadBoard, moveTask, saveBoard, updateItem } from '../lib/board-store.mjs';
+import { flag, printError } from '../lib/cli.mjs';
+import { runDataAudit } from '../lib/data-needs-audit.mjs';
 
-const USAGE = 'usage: board.mjs add <list> k=v… | set <id> k=v… | move <id> <index> | list [list] [--open]';
+const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+
+const USAGE = 'usage: board.mjs add <list> k=v… | set <id> k=v… | move <id> <index> | list [list] [--open] | data-audit [--gateway <path>] [--camp <path>]';
 
 function parsePairs(pairs) {
   return Object.fromEntries(pairs.map((pair) => {
@@ -25,6 +32,24 @@ const commands = {
   list: (...args) => {
     const [list] = args.filter((arg) => arg !== '--open');
     for (const line of listLines(loadBoard(boardPath), list, args.includes('--open'))) console.log(line);
+  },
+  'data-audit': async (...args) => {
+    if (args.includes('--snowflake')) throw new BoardError('--snowflake: Tier B is deferred (spec 9); run Tier A only');
+    const gatewayRoot = path.resolve(flag(args, '--gateway', USAGE) ?? path.resolve(root, '../monitiv-gateway'));
+    const campRoot = path.resolve(flag(args, '--camp', USAGE) ?? path.resolve(root, '../wagon-circle'));
+    const date = new Date().toISOString().slice(0, 10);
+    const board = loadBoard(boardPath);
+    let report;
+    try {
+      report = await runDataAudit({ board, gatewayRoot, campRoot, date });
+    } catch (err) {
+      printError(err);
+      process.exit(1);
+    }
+    const out = path.join(root, 'tickets', `data-needs-audit-${date}.md`);
+    mkdirSync(path.dirname(out), { recursive: true });
+    writeFileSync(out, report);
+    console.log(out);
   },
 };
 

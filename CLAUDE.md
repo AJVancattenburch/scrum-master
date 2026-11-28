@@ -47,7 +47,10 @@ node bin/board.mjs add blockers task=T1 question="Paging size?" askWho=PM
 node bin/board.mjs add cleanup task=T1 item="lastSyncedAt not served" state=modal.notes source=gate
 node bin/board.mjs move T1 0
 node bin/board.mjs list --open
+node bin/board.mjs data-audit
 ```
+
+Run `data-audit` to bucket open data needs against the gateway's OpenAPI spec; raise camp items only for `NOT_IN_SPEC` or `SPEC_ONLY` needs with no linked item.
 
 ## Rules
 

@@ -1,12 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const cli = fileURLToPath(new URL('../bin/board.mjs', import.meta.url));
+const FIX = fileURLToPath(new URL('./fixtures/audit/', import.meta.url));
+const ticketOut = path.join(fileURLToPath(new URL('../', import.meta.url)), 'tickets', `data-needs-audit-${new Date().toISOString().slice(0, 10)}.md`);
 const boardPath = path.join(mkdtempSync(path.join(tmpdir(), 'board-')), 'board.json');
 const run = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', env: { ...process.env, BOARD_PATH: boardPath } });
 const ok = (...args) => {
@@ -37,4 +39,26 @@ test('BoardError and unknown commands exit 1 with a message', () => {
   const r = run('frobnicate');
   assert.equal(r.status, 1);
   assert.match(r.stderr, /usage/);
+});
+
+test('data-audit writes a Tier A report and prints its path', (t) => {
+  t.after(() => rmSync(ticketOut, { force: true }));
+  const id = ok('add', 'dataNeeds', 'task=T9', 'field=x.lastSyncedAt');
+  const out = ok('data-audit', '--gateway', path.join(FIX, 'gateway'), '--camp', path.join(FIX, 'camp'));
+  assert.equal(out, ticketOut);
+  const report = readFileSync(ticketOut, 'utf8');
+  assert.match(report, /SERVED is per spec only/);
+  assert.match(report, new RegExp(`${id} .*SPEC_ONLY`));
+});
+
+test('data-audit: --snowflake is a usage error, a bad gateway path fails without writing a report', () => {
+  rmSync(ticketOut, { force: true });
+  const r1 = run('data-audit', '--snowflake');
+  assert.equal(r1.status, 1);
+  assert.match(r1.stderr, /--snowflake: Tier B is deferred/);
+
+  const r2 = run('data-audit', '--gateway', '/nope', '--camp', path.join(FIX, 'camp'));
+  assert.equal(r2.status, 1);
+  assert.match(r2.stderr, /cannot read OpenAPI spec/);
+  assert.equal(existsSync(ticketOut), false);
 });

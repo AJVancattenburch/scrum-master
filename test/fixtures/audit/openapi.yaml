@@ -1,0 +1,15 @@
+openapi: 3.0.3
+info: { title: t, version: '1' }
+paths: {}
+components:
+  schemas:
+    InsightBridging:
+      type: object
+      properties:
+        followUp: { type: string }
+        lastSyncedAt: { type: string, description: Not yet served by the gateway. }
+    Visit:
+      type: object
+      properties:
+        followUp: { type: string }
+        visitDate: { type: string }
