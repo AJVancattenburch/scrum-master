@@ -13,6 +13,9 @@ import { loadProfiles } from '../lib/repo-profile.mjs';
 import { flag, printError, usage } from '../lib/cli.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// M7: lets tests redirect fidelity's diff-png output away from the real repo, same pattern as
+// BOARD_PATH.
+const FIDELITY_DIR = process.env.FIDELITY_DIR ?? path.join(root, '.superpowers', 'fidelity');
 const USAGE = 'usage: design.mjs unpack <bundle> [--design <dir>] | design.mjs capture [--only <id,id>] [--design <dir>] | design.mjs fidelity <task-file> <state>';
 const [command, ...args] = process.argv.slice(2);
 
@@ -134,7 +137,7 @@ async function fidelity(taskFile, state) {
   } finally {
     await browser.close();
   }
-  const diffDir = path.join(root, '.superpowers', 'fidelity', fields.id);
+  const diffDir = path.join(FIDELITY_DIR, fields.id);
   mkdirSync(diffDir, { recursive: true });
   writeFileSync(path.join(diffDir, `${state}.diff.png`), pixel.diffPng);
   const { failures, deviated } = applyDeviations(messages, deviationsFor(fields.deviations, state), loadBoard(BOARD_PATH));

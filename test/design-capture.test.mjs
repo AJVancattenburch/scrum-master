@@ -140,8 +140,9 @@ async function compareFixture(t, appHtml) {
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const page = await browser.newPage();
-  // Keeps the no-handler test (which waits out a real timeout) fast without affecting the
-  // passing fixtures, which never wait on anything.
+  // Keeps the no-handler test (which waits out a real timeout) fast. This also caps every
+  // goto(networkidle), click, waitFor and hover in the passing fixtures below, which is a flake
+  // risk under load (M11), but a per-test timeout isn't worth the extra parameter for now.
   page.setDefaultTimeout(2000);
   // route '' resolves to appUrl itself; a '/' route would escape to file:/// for a file URL.
   return compareState({ page, dir, version: 'v1', state: { ...modal, route: '' }, appUrl: pathToFileURL(appFile).href, recipe: undefined, threshold: 0.001 });
