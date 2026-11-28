@@ -120,9 +120,9 @@ async function fidelity(taskFile, state) {
     try {
       ({ messages, pixel } = await compareState({ page, dir, version, state: entry, appUrl, recipe, threshold }));
     } catch (err) {
-      // A step failure is UNREACHABLE (the app never reached the state), distinct from a
-      // reachable state whose style, hover or pixel channels simply disagree with the design.
-      if (err.message.startsWith('step ')) {
+      // A step, target or hover failure is UNREACHABLE (the app never reached the state),
+      // distinct from a reachable state whose style, hover or pixel channels simply disagree.
+      if (err.code === 'EUNREACHABLE') {
         console.log(`fidelity ${state}: FAIL (unreachable)`);
         printError(err);
         return 1;

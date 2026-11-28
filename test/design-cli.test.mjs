@@ -183,6 +183,18 @@ test('fidelity exits 1 and prints a FAIL line when the app differs from the desi
   assert.match(stdout, /^FAIL .*background-color design=.+ app=.+$/m);
 });
 
+// I-2: same handler-less fixture as the R-modal unit test, through the CLI so the summary-line
+// contract (first stdout line names "unreachable") is proven end to end, not just at compareState.
+test('fidelity prints FAIL (unreachable) and exits 1 when the modal never opens', async (t) => {
+  const dir = await fidelityDesignDir(t);
+  const noHandler = readFileSync(FIDELITY_STATES, 'utf8').replace(' onclick="document.getElementById(\'modal\').classList.add(\'open\')"', '');
+  const appUrl = await fidelityApp(t, noHandler);
+  const taskFile = fidelityTaskFile(dir);
+  const { code, stdout } = await runFidelityCli(['fidelity', taskFile, 'modal.notes', '--design', dir, '--app-url', appUrl]);
+  assert.equal(code, 1, stdout);
+  assert.equal(stdout.split('\n')[0], 'fidelity modal.notes: FAIL (unreachable)');
+});
+
 test('fidelity exits 2 for a state not among the task\'s states', async (t) => {
   const dir = await fidelityDesignDir(t);
   const appUrl = await fidelityApp(t, readFileSync(FIDELITY_STATES, 'utf8'));
