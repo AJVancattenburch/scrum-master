@@ -35,15 +35,16 @@ test('parseTask reads fields and body, and rejects bad input as an input error',
   const { fields, body } = parseTask(taskText('monitiv-gateway'));
   assert.equal(fields.lane, 'M');
   assert.match(body, /Do it/);
-  assert.equal(parseTask(taskText('monitiv-frontend', 'url: http://localhost:5174/insight/br\n')).fields.url, 'http://localhost:5174/insight/br');
+  // feature/url are no longer command fields (pixelDiff retired), so an un-shell-safe value in
+  // either is no longer validated here; only worktree and gatedSha still are.
+  assert.equal(parseTask(taskText('monitiv-frontend', 'url: http://x/?a=1&b=2\n')).fields.url, 'http://x/?a=1&b=2');
+  assert.equal(parseTask(taskText('monitiv-frontend', 'feature: a b\n')).fields.feature, 'a b');
   const bad = [
     ['## Goal\nno header', /front matter/],
     ['---\nid: T1\n---\n', /missing repo, worktree, lane/],
     [taskText('monitiv-gateway').replace('lane: M', 'lane: X'), /lane must be S, M or L/],
     [taskText('monitiv-gateway').replace('/abs/wt', 'rel/wt'), /absolute/],
     [taskText('monitiv-gateway').replace('id: T9', 'id: ../../x'), /id must be letters, digits, _ or -/],
-    [taskText('monitiv-frontend', 'url: http://x/?a=1&b=2\n'), /url must not contain whitespace or shell metacharacters/],
-    [taskText('monitiv-frontend', 'feature: a b\n'), /feature must not contain/],
   ];
   for (const [text, message] of bad) assert.throws(() => parseTask(text), { code: 'EINPUT', message }, text);
 });
@@ -77,6 +78,19 @@ test('designStates points developer, reviewer and plan-reviewer at spec files; g
   for (const role of ['developer', 'reviewer', 'plan-reviewer']) assert.match(template(role), /\{\{designStates\}\}/);
   const gw = briefVars({ role: 'developer', task, profile: { ...profiles['monitiv-gateway'], name: 'monitiv-gateway' }, standards: '', standardsPath: '/s', root: ROOT, taskFile: '/t.md' });
   assert.equal(gw.designStates, '');
+});
+
+test('designStates lists a deviation line under its state, and gateCommand gains --task only for a design profile', (t) => {
+  const dir = designFixture(t);
+  const devLine = 'modal.notes | data-gap | span Go design=rgba(1,1,1,1) app=rgba(2,2,2,1) | C1 | lastSyncedAt not served';
+  const profile = { ...profiles['monitiv-frontend'], name: 'monitiv-frontend', design: dir };
+  const task = parseTask(taskText('monitiv-frontend', `states:\n  - modal.notes\ndeviations:\n  - ${devLine}\n`));
+  const vars = briefVars({ role: 'developer', task, profile, standards: '', standardsPath: '/s', root: ROOT, taskFile: '/t.md' });
+  assert.match(vars.designStates, new RegExp(`  deviation: ${devLine.replace(/[.|()]/g, '\\$&')}$`, 'm'));
+  assert.match(vars.gateCommand, /--task \/t\.md$/);
+  const gwTask = parseTask(taskText('monitiv-gateway'));
+  const gwVars = briefVars({ role: 'developer', task: gwTask, profile: { ...profiles['monitiv-gateway'], name: 'monitiv-gateway' }, standards: '', standardsPath: '/s', root: ROOT, taskFile: '/t.md' });
+  assert.doesNotMatch(gwVars.gateCommand, /--task/);
 });
 
 test('designStates for an uncaptured state is an input error naming id and version', (t) => {
@@ -272,7 +286,7 @@ test('the gateway has no tester: briefing one fails and its lead never runs one'
 
 test('the tester skips the gate when the orchestrator already passed it on HEAD, and runs it at most once', () => {
   const plain = brief('tester', 'monitiv-frontend');
-  assert.match(plain, /1\. Run `node \/abs\/sm\/bin\/gate\.mjs \/abs\/wt`\. Paste its summary as-is\. Run the gate at most once\./);
+  assert.match(plain, /1\. Run `node \/abs\/sm\/bin\/gate\.mjs \/abs\/wt --task \/abs\/sm\/tickets\/tasks\/T9\.md`\. Paste its summary as-is\. Run the gate at most once\./);
   const gated = brief('tester', 'monitiv-frontend', 'gatedSha: 32bc226\n');
   assert.match(gated, /already passed the gate at 32bc226\. Run `git -C \/abs\/wt rev-parse HEAD`: if it starts with 32bc226, skip the gate/);
   assert.match(gated, /Run the gate at most once\./);
