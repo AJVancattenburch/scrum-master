@@ -227,3 +227,26 @@ test('fidelity reports every current failure as deviated and exits 0 once each i
   assert.match(second.stdout, /^fidelity modal\.notes: PASS \(\d+ messages, \d+ deviated/m);
   for (const m of messages) assert.ok(second.stdout.includes(`deviated ${m}`), second.stdout);
 });
+
+test('diff writes a version-update report and prints the summary counts', (t) => {
+  const prevDir = tempDir(t, 'diff-prev-');
+  const curDir = tempDir(t, 'diff-cur-');
+  const bundle = path.join(prevDir, 'bundle.html');
+  writeFileSync(bundle, makeBundle());
+  // Coverage gaps (exit 1) are expected and irrelevant here; diff only needs unpacked/ and version.json.
+  runCli(['unpack', bundle, '--design', prevDir]);
+  runCli(['unpack', bundle, '--design', curDir]);
+  writeFileSync(path.join(prevDir, 'version.json'), JSON.stringify({ version: 'a' }));
+  writeFileSync(path.join(curDir, 'version.json'), JSON.stringify({ version: 'b' }));
+  const { code, stdout } = runCli(['diff', '--prev', prevDir, '--design', curDir]);
+  assert.equal(code, 0, stdout);
+  assert.match(stdout, /^wrote .*design-updates[/\\]b\.md: 0 added, 0 removed, 0 changed states; 0 units added, 0 removed$/m);
+  assert.ok(existsSync(path.join(curDir, 'design-updates', 'b.md')));
+});
+
+test('diff without --prev exits 2', (t) => {
+  const curDir = tempDir(t, 'diff-cur-');
+  const { code, stderr } = runCli(['diff', '--design', curDir]);
+  assert.equal(code, 2, stderr);
+  assert.match(stderr, /usage: design\.mjs unpack <bundle>/);
+});

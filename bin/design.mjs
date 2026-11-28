@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 import { BOARD_PATH, loadBoard } from '../lib/board-store.mjs';
 import { inputError, parseTask } from '../lib/brief.mjs';
 import { applyDeviations, deviationsFor } from '../lib/deviations.mjs';
-import { captureAll, checkCoverage, compareState, GATE_VIEWPORT, loadInventory, readVersion, specPath } from '../lib/design-capture.mjs';
+import { captureAll, checkCoverage, compareState, diffVersions, GATE_VIEWPORT, loadInventory, readVersion, specPath } from '../lib/design-capture.mjs';
 import { coverageUnits, unpackBundle, unresolvedSetStateDetails, versionStamp, writeUnpacked } from '../lib/design-source.mjs';
 import { readJson } from '../lib/read-json.mjs';
 import { loadProfiles } from '../lib/repo-profile.mjs';
@@ -16,7 +16,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // M7: lets tests redirect fidelity's diff-png output away from the real repo, same pattern as
 // BOARD_PATH.
 const FIDELITY_DIR = process.env.FIDELITY_DIR ?? path.join(root, '.superpowers', 'fidelity');
-const USAGE = 'usage: design.mjs unpack <bundle> [--design <dir>] | design.mjs capture [--only <id,id>] [--design <dir>] | design.mjs fidelity <task-file> <state>';
+const USAGE = 'usage: design.mjs unpack <bundle> [--design <dir>] | design.mjs capture [--only <id,id>] [--design <dir>] | design.mjs fidelity <task-file> <state> | design.mjs diff --prev <prev-dir> [--design <dir>]';
 const [command, ...args] = process.argv.slice(2);
 
 // A bare `--design` with no value would otherwise fall through to the single-profile default
@@ -147,10 +147,40 @@ async function fidelity(taskFile, state) {
   return failures.length ? 1 : 0;
 }
 
+// Data classification: design source on both sides (template/logic markup read from each version's
+// unpacked/ folder), not customer data.
+function readUnpacked(dir, file) {
+  const p = path.join(dir, 'unpacked', file);
+  try {
+    return readFileSync(p, 'utf8');
+  } catch (err) {
+    throw new Error(`cannot read ${p}`, { cause: err });
+  }
+}
+
+function diff() {
+  const prevArg = flag(args, '--prev', USAGE);
+  if (!prevArg) usage(USAGE);
+  const prevDir = path.resolve(prevArg);
+  const { dir } = designProfile();
+  const prevUnits = coverageUnits(readUnpacked(prevDir, 'template.html'), readUnpacked(prevDir, 'logic.js'));
+  const nextUnits = coverageUnits(readUnpacked(dir, 'template.html'), readUnpacked(dir, 'logic.js'));
+  const { version: prev } = readVersion(prevDir);
+  const { version: next } = readVersion(dir);
+  const md = diffVersions({ dir, prev, next, prevUnits, nextUnits });
+  const outPath = path.join(dir, 'design-updates', `${next}.md`);
+  mkdirSync(path.dirname(outPath), { recursive: true });
+  writeFileSync(outPath, `${md}\n`);
+  // Reuses diffVersions's own section headers for the summary counts instead of recomputing them.
+  const count = (title) => Number(md.match(new RegExp(`## ${title} \\((\\d+)\\)`))[1]);
+  console.log(`wrote ${outPath}: ${count('Added states')} added, ${count('Removed states')} removed, ${count('Changed states')} changed states; ${count('Coverage units added')} units added, ${count('Coverage units removed')} removed`);
+}
+
 try {
   if (command === 'unpack') unpack();
   else if (command === 'capture') await capture();
   else if (command === 'fidelity') process.exitCode = await fidelity(args[0], args[1]);
+  else if (command === 'diff') diff();
   else usage(USAGE);
 } catch (err) {
   printError(err);

@@ -127,6 +127,16 @@ node bin/design.mjs fidelity <task-file> <state>
 
 It reads the state's captured spec and `appUrl` from the matching repo profile, diffs it against the app, and writes `<state>.diff.png` under `.superpowers/fidelity/<task-id>/`. Exit codes: 0 pass, 1 the state is unreachable in the app or a style/hover/pixel message is undeviated, 2 a usage or input error (bad state name, no `appUrl`, no inventory entry, no captured spec, app unreachable).
 
+Compare a captured design version against a previous one, writing a markdown report of added, removed and changed states plus coverage-unit changes:
+
+```sh
+node bin/design.mjs diff --prev <prev-dir> [--design <dir>]
+```
+
+`<prev-dir>` is an archived design snapshot (`version.json` plus `unpacked/{template.html,logic.js}`); `--design` (or the single profile with a `design` key) names the current design dir. It writes `<dir>/design-updates/<next-version>.md` and prints `wrote <path>: <a> added, <r> removed, <c> changed states; <ua> units added, <ur> removed`. Exit codes: 0 on success, 2 for a missing `--prev` or an unreadable `unpacked/` file.
+
+The `/design-update <bundle.html>` command sequences `unpack`, the user-confirmed archive swap, `capture --only` and `diff` to turn a new design bundle into a reviewed set of tickets (`.claude/commands/design-update.md`).
+
 Audit open data needs (Tier A) against the gateway's OpenAPI spec and open wagon-circle camp items, writing `tickets/data-needs-audit-<date>.md`:
 
 ```sh
