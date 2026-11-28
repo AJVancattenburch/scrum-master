@@ -54,6 +54,8 @@ test('parseTask reads indented list fields and rejects stray items and bad state
   assert.throws(() => parseTask(taskText('monitiv-frontend', '  - modal.notes\n')), /list item outside a list field/);
   assert.throws(() => parseTask(taskText('monitiv-frontend', 'states:\n  - bad id\n')), /state id/);
   assert.equal(parseTask(taskText('monitiv-frontend', 'note: a: b\n')).fields.note, 'a: b');
+  assert.throws(() => parseTask(taskText('monitiv-frontend', 'states: modal.notes\n')), /states must be an indented/);
+  assert.throws(() => parseTask(taskText('monitiv-frontend', 'deviations: modal.notes | pixel | x | C1 | reason\n')), /deviations must be an indented/);
 });
 
 function designFixture(t) {

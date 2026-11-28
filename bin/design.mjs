@@ -38,7 +38,7 @@ function reportCoverage(dir, template, logic) {
   for (const unit of stale) console.log(`stale exclusion ${unit}`);
   const passed = !uncovered.length && !stale.length;
   if (!passed) console.log(`coverage FAIL: ${uncovered.length} uncovered, ${stale.length} stale`);
-  return passed;
+  return { passed, units };
 }
 
 function unpack() {
@@ -57,13 +57,12 @@ function unpack() {
   // Everything that can throw (a malformed template/logic payload or an invalid inventory.json)
   // runs before any write, so one typo in inventory.json never leaves a populated `unpacked/`
   // behind that a retry would then refuse to write into (I-1).
-  const covered = reportCoverage(dir, unpacked.template, unpacked.logic);
+  const { passed, units } = reportCoverage(dir, unpacked.template, unpacked.logic);
   writeUnpacked(path.join(dir, 'unpacked'), unpacked);
   const stamp = versionStamp(bytes, path.resolve(bundle));
   writeFileSync(path.join(dir, 'version.json'), `${JSON.stringify(stamp, null, 2)}\n`);
-  const units = coverageUnits(unpacked.template, unpacked.logic);
   console.log(`unpacked ${stamp.version}: ${unpacked.resources.length} resources, ${units.length} coverage units`);
-  if (!covered) process.exitCode = 1;
+  if (!passed) process.exitCode = 1;
 }
 
 async function capture() {
@@ -78,7 +77,7 @@ async function capture() {
   // Plan 2 P2: per-screen inventory means a whole-design coverage check can only pass once every
   // screen is authored, so the on-demand path skips it.
   let covered = true;
-  if (!only) covered = reportCoverage(dir, readFileSync(path.join(dir, 'unpacked', 'template.html'), 'utf8'), readFileSync(path.join(dir, 'unpacked', 'logic.js'), 'utf8'));
+  if (!only) ({ passed: covered } = reportCoverage(dir, readFileSync(path.join(dir, 'unpacked', 'template.html'), 'utf8'), readFileSync(path.join(dir, 'unpacked', 'logic.js'), 'utf8')));
   const { captured, unreachable } = await captureAll({ dir, version, inventory, only });
   for (const name of captured) console.log(`captured ${name}`);
   for (const u of unreachable) console.log(`unreachable ${u.id}@${u.viewport.width}x${u.viewport.height}: ${u.message}`);

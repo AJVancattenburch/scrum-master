@@ -106,6 +106,7 @@ test('captureAll honors only, and reports a failing step as unreachable with its
   assert.deepEqual(captured, []);
   assert.equal(unreachable.length, 2);
   assert.match(unreachable[0].message, /^step 1 \(waitFor #nope\) failed/);
+  assert.doesNotMatch(unreachable[0].message, /\n|\u001b/);
 });
 
 test('captureAll refuses props variants and unknown only ids', async (t) => {

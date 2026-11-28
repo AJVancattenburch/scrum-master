@@ -148,7 +148,7 @@ Capture an inventoried screen's states as spec files:
 node bin/design.mjs capture [--only <id>[,<id>...]]
 ```
 
-It writes `states/<version>/<id>@<width>x<height>.png` and `.json` (the element dump plus hover sweep) at 1440x900 and 1560x940 per state. Without `--only` it also enforces the P2 coverage rule, exiting 1 on any uncovered or unexcluded coverage unit; `--only <ids>` skips that whole-design check, so a task can capture just the screens it names before every screen is inventoried. Exit codes: 0 every named state captured, 1 an unreachable state or (without `--only`) a coverage gap, 2 a usage or input error.
+It writes `states/<version>/<id>@<width>x<height>.png` and `.json` (the element dump plus hover sweep) at 1440x900 and 1560x940 per state. Without `--only` it also enforces the whole-design coverage check, exiting 1 on any uncovered or unexcluded coverage unit; `--only <ids>` skips that check, so a task can capture just the screens it names before every screen is inventoried. Exit codes: 0 every named state captured, 1 an unreachable state, a coverage gap, or any other error (a missing `version.json`, a missing `unpacked/`, a `props` variant); 2 a usage error.
 
 `bin/stop-gate.mjs` runs as the `SubagentStop` hook for developers (`.claude/settings.json`). It blocks a developer whose report lacks a `WORKTREE:` line, whose worktree has uncommitted work, or whose diff-audit fails, up to twice; then it writes `.superpowers/stop-gate/<agent>.failed`.
 
