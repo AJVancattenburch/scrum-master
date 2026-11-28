@@ -8,11 +8,24 @@ import { loadProfiles } from '../lib/repo-profile.mjs';
 
 const logDir = () => mkdtempSync(path.join(tmpdir(), 'gate-'));
 const step = (name, ok, output = '') => ({ name, run: () => ({ ok, output }) });
+const profiles = loadProfiles();
 
-test('parseGateArgs reads repeated --feature/--url pairs and rejects partial ones', () => {
-  assert.deepEqual(parseGateArgs(['/w', '--feature', 'a', '--url', 'http://x']).pixel, [{ feature: 'a', url: 'http://x' }]);
-  assert.throws(() => parseGateArgs([]), /usage/);
-  assert.throws(() => parseGateArgs(['/w', '--feature', 'a']), /usage/);
+test('parseGateArgs accepts an optional --task and rejects anything else', () => {
+  assert.deepEqual(parseGateArgs(['/wt']), { worktree: '/wt', taskFile: null });
+  assert.equal(parseGateArgs(['/wt', '--task', '/t.md']).taskFile, '/t.md');
+  for (const bad of [['/wt', '--task'], ['/wt', '--feature', 'a', '--url', 'b'], ['--task', '/t.md']]) assert.throws(() => parseGateArgs(bad), /usage: gate\.mjs <worktree> \[--task <task-file>\]/);
+});
+
+test('gateSteps adds one fidelity step per state for a design profile and none for the gateway', (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'gate-task-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const taskFile = path.join(dir, 't.md');
+  writeFileSync(taskFile, '---\nid: T9\nrepo: monitiv-frontend\nworktree: /wt\nlane: S\nstates:\n  - modal.a\n  - drawer.b\n---\nx\n');
+  const fe = { ...profiles['monitiv-frontend'], name: 'monitiv-frontend', gates: [] };
+  const names = gateSteps({ worktree: '/wt', profile: fe, taskFile, designScript: '/d.mjs' }).map((s) => s.name);
+  assert.deepEqual(names, ['diff-audit', 'fidelity:modal.a', 'fidelity:drawer.b']);
+  const gw = { ...profiles['monitiv-gateway'], name: 'monitiv-gateway', gates: [] };
+  assert.deepEqual(gateSteps({ worktree: '/wt', profile: gw, taskFile, designScript: '/d.mjs' }).map((s) => s.name), ['diff-audit']);
 });
 
 test('runGate runs every step after a failure, writes logs and fails overall', () => {
@@ -93,18 +106,14 @@ test('runCommand fails a step that exceeds its timeout', () => {
   assert.match(output, /timed out after/);
 });
 
-test('gateSteps follows the profile and rejects pixel diffs where the repo has none', () => {
-  const profiles = loadProfiles();
+test('gateSteps follows the profile for a repo with no design key', () => {
   const gw = { name: 'monitiv-gateway', ...profiles['monitiv-gateway'] };
-  const fe = { name: 'monitiv-frontend', ...profiles['monitiv-frontend'] };
-  const names = gateSteps({ worktree: '/w', profile: gw, pixel: [], pixelScript: 'p' }).map((s) => s.name);
+  const names = gateSteps({ worktree: '/w', profile: gw, taskFile: null, designScript: 'p' }).map((s) => s.name);
   assert.deepEqual(names, ['diff-audit', ...gw.gates.map((g) => g.name)]);
-  assert.throws(() => gateSteps({ worktree: '/w', profile: gw, pixel: [{ feature: 'a', url: 'u' }], pixelScript: 'p' }), /no pixel diff/);
-  assert.equal(gateSteps({ worktree: '/w', profile: fe, pixel: [{ feature: 'a', url: 'u' }], pixelScript: 'p' }).at(-1).name, 'pixel:a');
 });
 
 test('gateSteps fills {{baseRef}} in gate commands from the profile base branch', () => {
   const gates = [{ name: 'echo', cmd: [process.execPath, '-e', 'console.log(process.argv[1])', 'rev={{baseRef}}'] }];
-  const [, echo] = gateSteps({ worktree: tmpdir(), profile: { name: 'x', baseBranch: 'dev', gates }, pixel: [], pixelScript: 'p' });
+  const [, echo] = gateSteps({ worktree: tmpdir(), profile: { name: 'x', baseBranch: 'dev', gates }, taskFile: null, designScript: 'p' });
   assert.equal(echo.run().output.trim(), 'rev=origin/dev');
 });

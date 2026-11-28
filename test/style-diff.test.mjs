@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { diffDumps, normalizeValue, pairElements, PROPS } from '../lib/style-diff.mjs';
+import { diffDumps, diffHovers, normalizeValue, pairElements, PROPS } from '../lib/style-diff.mjs';
 
 const box = (x, y, width = 10, height = 10) => ({ x, y, width, height });
 const el = (key, b, props = {}, extra = {}) => ({ key, role: key.split(' ')[0], text: key.split(' ').slice(1).join(' '), box: b, props: { color: 'rgb(0, 0, 0)', ...props }, ...extra });
@@ -83,4 +83,25 @@ test('masked elements pair by geometry only and never emit text', () => {
     'missing "p [masked]"',
   ]);
   assert.ok(!messages.join('\n').match(/Alice|Bob|Carol|Dave/));
+});
+
+test('diffHovers reports changed after-values, missing and extra hovers by key', () => {
+  const h = (key, after) => ({ key, delta: { 'background-color': ['rgb(255, 255, 255)', after] } });
+  assert.deepEqual(diffHovers([h('span Go', 'rgb(204, 0, 0)')], [h('span Go', 'rgb(204, 0, 0)')]), []);
+  const [msg] = diffHovers([h('span Go', 'rgb(204, 0, 0)')], [h('span Go', 'rgb(0, 0, 204)')]);
+  // normalizeValue keeps spaces inside rgba(...), so \S+ as the brief wrote it never matches; .+ does.
+  assert.match(msg, /^span Go hover background-color design=.+ app=.+$/);
+  assert.deepEqual(diffHovers([h('span Go', 'x')], []), ['missing hover "span Go"']);
+  assert.deepEqual(diffHovers([], [h('span Go', 'x')]), ['extra hover "span Go"']);
+});
+
+// I-1: a design-only loop over h.delta would miss this because 'color' never appears in the
+// design's delta, even though the app's hover visibly changes it.
+test('diffHovers reports a prop that only the app changes on hover', () => {
+  const design = [{ key: 'span Go', delta: { 'background-color': ['rgb(255, 255, 255)', 'rgb(204, 0, 0)'] } }];
+  const app = [{ key: 'span Go', delta: {
+    'background-color': ['rgb(255, 255, 255)', 'rgb(204, 0, 0)'],
+    color: ['rgb(0, 0, 0)', 'rgb(255, 255, 255)'],
+  } }];
+  assert.deepEqual(diffHovers(design, app), ['span Go hover color design=unchanged app=rgba(255, 255, 255, 1)']);
 });

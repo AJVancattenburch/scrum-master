@@ -16,6 +16,7 @@ FAIL the plan if any of these hold:
 - {{laneCheck}}
 - The plan adds a function, component or type without naming the existing code it searched and why that code does not fit.
 - The plan does work the task's Goal does not ask for.
+- A user-visible change in the plan cites no design state ID.
 
 Run each command exactly as written; do not compose shell variables, pipes or loops.
 

@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { CAPTURE_VIEWPORTS, captureAll, checkCoverage, loadInventory, readVersion, specPath, stateDigest } from '../lib/design-capture.mjs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { chromium } from 'playwright';
+import { CAPTURE_VIEWPORTS, captureAll, checkCoverage, compareState, loadInventory, readVersion, specPath, stateDigest } from '../lib/design-capture.mjs';
 import { tempDir } from './helpers/temp-dir.mjs';
 
 const state = (extra = {}) => ({ id: 'modal.notes', kind: 'modal', route: '/', steps: [], target: '.modal', covers: ['state:modalOpen'], ...extra });
@@ -129,4 +130,53 @@ test('stateDigest stays within 8 lines and lists root size, colors, type, radii,
   assert.ok(lines.includes('radii: 4px'));
   assert.ok(lines.includes('padding: 16px'));
   assert.ok(lines.includes('copy: "Notes"'));
+});
+
+async function compareFixture(t, appHtml) {
+  const dir = designDir(t);
+  await captureAll({ dir, version: 'v1', inventory: { states: [modal] }, only: ['modal.notes'] });
+  const appFile = path.join(dir, 'app.html');
+  writeFileSync(appFile, appHtml);
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  // Keeps the no-handler test (which waits out a real timeout) fast. This also caps every
+  // goto(networkidle), click, waitFor and hover in the passing fixtures below, which is a flake
+  // risk under load (M11), but a per-test timeout isn't worth the extra parameter for now.
+  page.setDefaultTimeout(2000);
+  // route '' resolves to appUrl itself; a '/' route would escape to file:/// for a file URL.
+  return compareState({ page, dir, version: 'v1', state: { ...modal, route: '' }, appUrl: pathToFileURL(appFile).href, recipe: undefined, threshold: 0.001 });
+}
+
+test('compareState reports style, hover and pixel differences against the captured spec', async (t) => {
+  // #eef -> #efe swaps only blue/green at near-identical luminance, which pixelmatch's perceptual
+  // threshold treats as a non-mismatch (ratio 0); #111 is dark enough to fail the pixel check too.
+  const changed = readFileSync(STATES, 'utf8').replace('background: #eef', 'background: #111').replace('#hov:hover { background: #c00 }', '#hov:hover { background: #0c0 }');
+  const { messages, pixel } = await compareFixture(t, changed);
+  const style = messages.filter((m) => / background-color design=.+ app=.+$/.test(m) && !/ hover /.test(m));
+  assert.equal(style.length, 1, messages.join('\n'));
+  assert.match(style[0], /Notes/);
+  const hover = messages.filter((m) => / hover background-color design=.+ app=.+$/.test(m));
+  assert.equal(hover.length, 1, messages.join('\n'));
+  assert.match(hover[0], /Hover me/);
+  assert.ok(messages.includes('pixel'));
+  assert.equal(pixel.pass, false);
+  assert.equal(messages.length, 3, messages.join('\n'));
+});
+
+test('compareState returns no messages when the app matches the design', async (t) => {
+  const { messages, pixel } = await compareFixture(t, readFileSync(STATES, 'utf8'));
+  assert.deepEqual(messages, []);
+  assert.equal(pixel.pass, true);
+});
+
+// R-modal: the trigger has no click handler, so #modal never opens. compareState's step loop
+// succeeds (the click itself doesn't throw); the wrapped `target.waitFor` after it is what
+// actually fails, reported as "target <selector> not visible" (R-target) instead of leaking
+// Playwright's own multi-line timeout message.
+test('compareState rejects when the modal never opens', async (t) => {
+  const noHandler = readFileSync(STATES, 'utf8').replace(' onclick="document.getElementById(\'modal\').classList.add(\'open\')"', '');
+  // assert.rejects matches against Error#toString(), which prepends "Error: ", so this can't
+  // anchor on ^ (same deviation class as Part 1's Timeout regex).
+  await assert.rejects(compareFixture(t, noHandler), /target .+ not visible$/);
 });

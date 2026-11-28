@@ -16,7 +16,6 @@ test('repoNameFromRemote handles a trailing slash and an scp remote with no .git
 test('every profile has the fields the scripts rely on', () => {
   for (const [name, p] of Object.entries(loadProfiles())) {
     assert.ok(p.baseBranch && p.readFirst.length && p.gates.length && (p.tester === false || p.verification.length), name);
-    assert.equal(typeof p.pixelDiff, 'boolean', name);
     assert.ok(p.audit.codeExtensions.length && p.audit.phiTag, name);
   }
 });
@@ -35,7 +34,6 @@ test('the frontend profile reads the repo PR template first', () => {
 test('resolveProfile picks the profile named by the origin remote', (t) => {
   const profile = resolveProfile(makeTempRepo('monitiv-gateway', t));
   assert.equal(profile.name, 'monitiv-gateway');
-  assert.equal(profile.pixelDiff, false);
 });
 
 test('an unknown repo throws instead of falling back', (t) => {

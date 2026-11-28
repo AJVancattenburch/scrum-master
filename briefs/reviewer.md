@@ -13,6 +13,7 @@ The task the diff must satisfy:
 For each new test, say whether its assertions would fail if the behavior it names broke (status, scope, binds); name every test that couldn't.
 Search the repo for existing code that each new function, component or type duplicates. Check every file's growth in `git -C {{worktree}} diff --numstat {{baseRef}}...HEAD`.
 FAIL any created or moved file that the docs under Read these first place elsewhere, or that has no file of the same kind in its directory or layer on `{{baseRef}}`.
+FAIL a deviation in the task file without a reason or an open cleanup id (C<n>), a visual deviation whose approvedBy: camp id points at a camp item with no recorded resolution, a user-visible change outside the design states listed above, and any element dropped rather than rendered as `—` or hidden at sub-element level.
 Do not run tests, builds or the gate; the gate already ran them. Report nothing the gate's formatter, linter, vet or type checks enforce, and no matter of taste: formatting, import order, naming preference, wording. Raise a name only when it misstates what the code does. Every rule listed above still gets checked, comment rules included, because no tool enforces them. Run each command exactly as written; do not compose shell variables, pipes or loops.
 
 Stop and report instead of continuing if:
