@@ -9,8 +9,8 @@ const args = process.argv.slice(2);
 
 const USAGE = 'usage: pixel-diff.mjs <feature> <localUrl>\n       pixel-diff.mjs --spec <spec.json> [--threshold <percent>]';
 
-// A non-finite or out-of-range threshold used to silently become NaN, so `ratio <= NaN` was
-// always false and every run reported FAIL with no hint why (I-3).
+// Validated up front: `ratio <= NaN` is always false, so a non-finite or out-of-range threshold
+// would otherwise report FAIL on every run with no hint why.
 function thresholdRatio(raw) {
   if (raw === undefined) return 0.01;
   const pct = Number(raw);
