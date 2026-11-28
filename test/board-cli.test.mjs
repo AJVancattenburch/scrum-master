@@ -8,9 +8,11 @@ import { fileURLToPath } from 'node:url';
 
 const cli = fileURLToPath(new URL('../bin/board.mjs', import.meta.url));
 const FIX = fileURLToPath(new URL('./fixtures/audit/', import.meta.url));
-const ticketOut = path.join(fileURLToPath(new URL('../', import.meta.url)), 'tickets', `data-needs-audit-${new Date().toISOString().slice(0, 10)}.md`);
-const boardPath = path.join(mkdtempSync(path.join(tmpdir(), 'board-')), 'board.json');
-const run = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', env: { ...process.env, BOARD_PATH: boardPath } });
+const tmp = mkdtempSync(path.join(tmpdir(), 'board-'));
+const boardPath = path.join(tmp, 'board.json');
+// AUDIT_DIR keeps the test from overwriting or deleting the real tickets/ report for today.
+const ticketOut = path.join(tmp, `data-needs-audit-${new Date().toISOString().slice(0, 10)}.md`);
+const run = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', env: { ...process.env, BOARD_PATH: boardPath, AUDIT_DIR: tmp } });
 const ok = (...args) => {
   const r = run(...args);
   assert.equal(r.status, 0, r.stderr);
