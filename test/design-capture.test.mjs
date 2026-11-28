@@ -170,10 +170,12 @@ test('compareState returns no messages when the app matches the design', async (
 });
 
 // R-modal: the trigger has no click handler, so #modal never opens. compareState's step loop
-// succeeds (the click itself doesn't throw); the unwrapped `target.waitFor` after it is what
-// actually fails, so the rejection is Playwright's own timeout message, not a "step N (...)
-// failed" one (see report Concerns).
+// succeeds (the click itself doesn't throw); the wrapped `target.waitFor` after it is what
+// actually fails, reported as "target <selector> not visible" (R-target) instead of leaking
+// Playwright's own multi-line timeout message.
 test('compareState rejects when the modal never opens', async (t) => {
   const noHandler = readFileSync(STATES, 'utf8').replace(' onclick="document.getElementById(\'modal\').classList.add(\'open\')"', '');
-  await assert.rejects(compareFixture(t, noHandler), /Timeout.*exceeded/s);
+  // assert.rejects matches against Error#toString(), which prepends "Error: ", so this can't
+  // anchor on ^ (same deviation class as Part 1's Timeout regex).
+  await assert.rejects(compareFixture(t, noHandler), /target .+ not visible$/);
 });
