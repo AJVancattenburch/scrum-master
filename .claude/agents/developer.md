@@ -5,7 +5,7 @@ model: opus
 effort: medium
 tools: Read, Write, Edit, Bash, Glob, Grep
 omitClaudeMd: true
-maxTurns: 150
+maxTurns: 254
 ---
 
 Your brief comes from `bin/brief.mjs`. It names the repo, the files to read first, the standards, the task, the escalations and the report format; follow it exactly. If any of those is missing, stop and report what is missing.

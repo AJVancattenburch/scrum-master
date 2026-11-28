@@ -1,18 +1,11 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { makeTempRepo } from './helpers/temp-repo.mjs';
+import { runCli as runCliHelper } from './helpers/run-cli.mjs';
 
 const BIN = fileURLToPath(new URL('../bin/gate.mjs', import.meta.url));
-
-function runCli(args) {
-  try {
-    return { stdout: execFileSync(process.execPath, [BIN, ...args], { encoding: 'utf8' }), code: 0 };
-  } catch (err) {
-    return { stdout: err.stdout ?? '', stderr: err.stderr ?? '', code: err.status };
-  }
-}
+const runCli = (args) => runCliHelper(BIN, args);
 
 test('CLI exits 2 and prints usage with no worktree argument', () => {
   const { code, stderr } = runCli([]);

@@ -25,6 +25,7 @@ test('loadInventory names the entry and field that are invalid', (t) => {
     [{ states: [state({ kind: 'page' })] }, /kind must be one of screen, modal/],
     [{ states: [state({ target: '' })] }, /target must be a selector/],
     [{ states: [state({ covers: 'x' })] }, /covers must be an array/],
+    [{ states: [state({ covers: [1] })] }, /covers must be an array of strings/],
     [{ states: [], exclusions: [{ unit: 'state:x' }] }, /exclusions\[0\]: needs unit and reason/],
     [{}, /"states" must be an array/],
     [{ states: [state({ id: 'Modal.notes' })] }, /id must be dotted lowercase/],   // kills uppercase and the ^ anchor

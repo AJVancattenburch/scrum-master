@@ -5,27 +5,16 @@ import { fileURLToPath } from 'node:url';
 import { checkCoverage, loadInventory } from '../lib/design-capture.mjs';
 import { coverageUnits, unpackBundle, unresolvedSetStateDetails, versionStamp, writeUnpacked } from '../lib/design-source.mjs';
 import { loadProfiles } from '../lib/repo-profile.mjs';
+import { flag, printError, usage } from '../lib/cli.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const USAGE = 'usage: design.mjs unpack <bundle> [--design <dir>]';
 const [command, ...args] = process.argv.slice(2);
 
-function usage() {
-  console.error(USAGE);
-  process.exit(2);
-}
-
-function flag(name) {
-  const i = args.indexOf(name);
-  if (i === -1) return undefined;
+function designDir() {
   // A bare `--design` with no value would otherwise fall through to the single-profile default
   // (artifacts/monitiv), silently writing into a path the flag's presence says to avoid.
-  if (i + 1 >= args.length || args[i + 1].startsWith('--')) usage();
-  return args[i + 1];
-}
-
-function designDir() {
-  const explicit = flag('--design');
+  const explicit = flag(args, '--design', USAGE);
   if (explicit) return path.resolve(explicit);
   const dirs = Object.values(loadProfiles()).map((p) => p.design).filter(Boolean);
   if (dirs.length !== 1) throw new Error(`expected exactly one repo profile with a "design" key in config/repos.json, found ${dirs.length}`);
@@ -40,7 +29,7 @@ function uncoveredLine(unit, details) {
 
 function unpack() {
   const bundle = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--design');
-  if (!bundle) usage();
+  if (!bundle) usage(USAGE);
   const dir = designDir();
   // Data classification: design source (template/logic markup from the design tool), not customer
   // data; the only excerpt ever logged is the capped N-4 setState call text below.
@@ -51,13 +40,16 @@ function unpack() {
     throw new Error(`cannot read bundle ${bundle}`, { cause: err });
   }
   const unpacked = unpackBundle(bytes.toString('utf8'));
-  writeUnpacked(path.join(dir, 'unpacked'), unpacked);
-  const stamp = versionStamp(bytes, path.resolve(bundle));
-  writeFileSync(path.join(dir, 'version.json'), `${JSON.stringify(stamp, null, 2)}\n`);
+  // Everything that can throw (a malformed template/logic payload or an invalid inventory.json)
+  // runs before any write, so one typo in inventory.json never leaves a populated `unpacked/`
+  // behind that a retry would then refuse to write into (I-1).
   const units = coverageUnits(unpacked.template, unpacked.logic);
   const details = unresolvedSetStateDetails(unpacked.logic);
   // No inventory yet means nothing is covered; that gap is the work list for inventory authoring.
   const { uncovered, stale } = checkCoverage(units, loadInventory(dir) ?? { states: [], exclusions: [] });
+  writeUnpacked(path.join(dir, 'unpacked'), unpacked);
+  const stamp = versionStamp(bytes, path.resolve(bundle));
+  writeFileSync(path.join(dir, 'version.json'), `${JSON.stringify(stamp, null, 2)}\n`);
   console.log(`unpacked ${stamp.version}: ${unpacked.resources.length} resources, ${units.length} coverage units`);
   for (const unit of uncovered) console.log(uncoveredLine(unit, details));
   for (const unit of stale) console.log(`stale exclusion ${unit}`);
@@ -69,8 +61,8 @@ function unpack() {
 
 try {
   if (command === 'unpack') unpack();
-  else usage();
+  else usage(USAGE);
 } catch (err) {
-  console.error(err.cause ? `${err.message}\n  cause: ${err.cause.message}` : err.message);
+  printError(err);
   process.exit(1);
 }

@@ -1,23 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeBundle } from './helpers/make-bundle.mjs';
+import { runCli as runCliHelper } from './helpers/run-cli.mjs';
+import { tempDir } from './helpers/temp-dir.mjs';
 
 const BIN = fileURLToPath(new URL('../bin/design.mjs', import.meta.url));
-function runCli(args) {
-  try {
-    return { stdout: execFileSync(process.execPath, [BIN, ...args], { encoding: 'utf8' }), code: 0 };
-  } catch (err) {
-    return { stdout: err.stdout ?? '', stderr: err.stderr ?? '', code: err.status };
-  }
-}
+const runCli = (args) => runCliHelper(BIN, args);
 function setup(t, inventory) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'design-cli-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = tempDir(t, 'design-cli-');
   writeFileSync(path.join(dir, 'bundle.html'), makeBundle());
   if (inventory) writeFileSync(path.join(dir, 'inventory.json'), JSON.stringify(inventory));
   return dir;
@@ -72,8 +65,7 @@ test('a bare --design with no value exits 2 with usage instead of falling back t
 });
 
 test('unpack names a read failure on a missing bundle with a cause', (t) => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'design-cli-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = tempDir(t, 'design-cli-');
   const { code, stderr } = runCli(['unpack', path.join(dir, 'missing.html'), '--design', dir]);
   assert.equal(code, 1);
   assert.match(stderr, /^cannot read bundle .*missing\.html\n {2}cause: /);
@@ -88,8 +80,7 @@ test('unpack refuses an existing unpacked folder', (t) => {
 });
 
 test('unpack reports an uncovered state:? unit with its offset and call text (N-4)', (t) => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'design-cli-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = tempDir(t, 'design-cli-');
   const template = `<script type="text/x-dc">class Component extends DCLogic {\n  go() { this.setState(computeNext()); }\n}\n</script>`;
   writeFileSync(path.join(dir, 'bundle.html'), makeBundle({ template }));
   const { code, stdout } = runCli(['unpack', path.join(dir, 'bundle.html'), '--design', dir]);
@@ -100,4 +91,14 @@ test('unpack reports an uncovered state:? unit with its offset and call text (N-
   assert.ok(match, stdout);
   assert.equal(Number(match[2]), offset);
   assert.equal(match[3], 'setState(computeNext())');
+});
+
+test('a malformed inventory.json leaves the design dir unwritten (I-1)', (t) => {
+  const dir = setup(t);
+  writeFileSync(path.join(dir, 'inventory.json'), 'not json');
+  const { code, stderr } = runCli(['unpack', path.join(dir, 'bundle.html'), '--design', dir]);
+  assert.equal(code, 1);
+  assert.match(stderr, /is not valid JSON/);
+  assert.ok(!existsSync(path.join(dir, 'unpacked')));
+  assert.ok(!existsSync(path.join(dir, 'version.json')));
 });

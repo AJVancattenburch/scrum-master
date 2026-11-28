@@ -1,19 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attribute, baseline, median, parseTranscript, percentile, scanProjects, sessionsByDay, taskReport } from '../lib/token-usage.mjs';
+import { runCli as runCliHelper } from './helpers/run-cli.mjs';
+import { tempDir } from './helpers/temp-dir.mjs';
 
 const usage = (input, cacheWrite, cacheRead, output) => ({ input_tokens: input, cache_creation_input_tokens: cacheWrite, cache_read_input_tokens: cacheRead, output_tokens: output });
 const user = (content, timestamp) => JSON.stringify({ type: 'user', timestamp, message: { role: 'user', content } });
 const reply = (requestId, u, timestamp) => JSON.stringify({ type: 'assistant', requestId, timestamp, message: { role: 'assistant', usage: u } });
 
 function projects(t, agents) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'token-usage-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = tempDir(t, 'token-usage-');
   writeFileSync(path.join(dir, 's1.jsonl'), [user('hi', '2026-11-18T09:00:00Z'), reply('o1', usage(5, 0, 0, 1), '2026-11-18T09:00:01Z')].join('\n'));
   const sub = path.join(dir, 's1', 'subagents');
   mkdirSync(sub, { recursive: true });
@@ -107,7 +106,28 @@ test('baseline takes per-unit medians over units whose last transcript ends in t
   const b = baseline(scanProjects(dir), '2026-11-17', '2026-11-25');
   assert.equal(b.units, 3);
   assert.deepEqual(b.median, { input: 1, cacheWrite: 2, cacheRead: 3, output: 20 });
-  assert.deepEqual(b.turns.developer, { n: 3, p95: 1, max: 1 });
+  // agent-e is unattributed (its firstUserText matches no brief pattern) but its end date
+  // (2026-11-20) falls in the window, so it counts toward turns.developer (n=4) even though it's
+  // excluded from the per-unit median above (I-4).
+  assert.deepEqual(b.turns.developer, { n: 4, p95: 1, max: 1 });
+});
+
+test('baseline folds unattributed subagents into turns so an outlier raises the cap (I-4)', (t) => {
+  const longRun = (day) => [
+    user('Read-only camp digest', `${day}T10:00:00Z`),
+    reply('r-a', usage(1, 0, 0, 1), `${day}T10:01:00Z`),
+    reply('r-b', usage(1, 0, 0, 1), `${day}T10:02:00Z`),
+    reply('r-c', usage(1, 0, 0, 1), `${day}T10:03:00Z`),
+    reply('r-d', usage(1, 0, 0, 1), `${day}T10:04:00Z`),
+    reply('r-e', usage(1, 0, 0, 1), `${day}T10:05:00Z`),
+  ];
+  const dir = projects(t, [
+    ['agent-a', 'tester', dev('task T1 x', 10, '2026-11-17')],
+    ['agent-b', 'tester', longRun('2026-11-20')],
+  ]);
+  const b = baseline(scanProjects(dir), '2026-11-17', '2026-11-25');
+  assert.equal(b.units, 1, 'the unattributed outlier is still excluded from the per-unit median count');
+  assert.deepEqual(b.turns.tester, { n: 2, p95: 5, max: 5 });
 });
 
 test('sessionsByDay reports orchestrator sessions per day', (t) => {
@@ -133,13 +153,7 @@ test('scanProjects names a malformed meta.json file', (t) => {
 });
 
 const BIN = fileURLToPath(new URL('../bin/token-report.mjs', import.meta.url));
-function runCli(args) {
-  try {
-    return { stdout: execFileSync(process.execPath, [BIN, ...args], { encoding: 'utf8' }), code: 0 };
-  } catch (err) {
-    return { stdout: err.stdout ?? '', stderr: err.stderr ?? '', code: err.status };
-  }
-}
+const runCli = (args) => runCliHelper(BIN, args);
 
 test('CLI exits 2 with usage and no arguments', () => {
   const { code, stderr } = runCli([]);
@@ -151,9 +165,18 @@ test('CLI prints a task report by role and unit', (t) => {
   const dir = projects(t, [['agent-a', 'developer', dev('task T74-FE3 x', 4, '2026-11-18')]]);
   const { code, stdout } = runCli(['T74', '--projects', dir]);
   assert.equal(code, 0);
-  assert.match(stdout, /^malformed lines: 0$/m);
+  assert.match(stdout, /^skipped lines: 0 \(bad JSON 0, usage without requestId 0\)$/m);
   assert.match(stdout, /^ {2}developer {2}input=1 cacheWrite=2 cacheRead=3 output=4 turns=1$/m);
   assert.match(stdout, /^ {2}T74-FE3 {2}input=1/m);
+});
+
+test('CLI breaks "skipped lines" down into bad JSON and usage-without-requestId counts (Minor 7)', (t) => {
+  const dir = projects(t, [['agent-a', 'developer', dev('task T74-FE3 x', 4, '2026-11-18')]]);
+  const noId = JSON.stringify({ type: 'assistant', timestamp: '2026-11-18T10:10:00Z', message: { role: 'assistant', usage: usage(1, 0, 0, 1) } });
+  writeFileSync(path.join(dir, 's1.jsonl'), `${readFileSync(path.join(dir, 's1.jsonl'), 'utf8')}\nnot json\n${noId}`);
+  const { code, stdout } = runCli(['T74', '--projects', dir]);
+  assert.equal(code, 0);
+  assert.match(stdout, /^skipped lines: 2 \(bad JSON 1, usage without requestId 1\)$/m);
 });
 
 test('CLI exits 1 for a task with no transcripts', (t) => {

@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { baseline, inRange, scanProjects, sessionsByDay, taskReport } from '../lib/token-usage.mjs';
+import { flag, printError, usage } from '../lib/cli.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const USAGE = 'usage: token-report.mjs <task-id> [--projects <dir>]\n       token-report.mjs --baseline <yyyy-mm-dd>..<yyyy-mm-dd> [--projects <dir>]';
@@ -11,11 +12,6 @@ const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DEFAULT_PROJECTS = path.join(os.homedir(), '.claude', 'projects', root.replace(/[^A-Za-z0-9]/g, '-'));
 const args = process.argv.slice(2);
 const fmt = (t) => Object.entries(t).map(([k, v]) => `${k}=${v}`).join(' ');
-
-function usage() {
-  console.error(USAGE);
-  process.exit(2);
-}
 
 // Date.UTC silently normalizes an out-of-range day (e.g. 2026-13-45 rolls forward), so the
 // day count is checked by hand instead of trusting a round trip through the Date constructor.
@@ -26,32 +22,25 @@ function validDay(s) {
   return mo >= 1 && mo <= 12 && d >= 1 && d <= new Date(Date.UTC(y, mo, 0)).getUTCDate();
 }
 
-// A flag's value must be present and not itself another flag; otherwise it's a usage error,
-// never a silent fallback to a different projects directory (globals forbid that fallback).
-function flag(name) {
-  const i = args.indexOf(name);
-  if (i === -1) return undefined;
-  const value = args[i + 1];
-  if (value === undefined || value.startsWith('--')) usage();
-  return value;
-}
-
-const windowArg = args.includes('--baseline') ? flag('--baseline') : undefined;
-const projectsDir = args.includes('--projects') ? flag('--projects') : DEFAULT_PROJECTS;
+// flag() already returns undefined when the name is absent, so no extra args.includes() scan is needed.
+const windowArg = flag(args, '--baseline', USAGE);
+const projectsDir = flag(args, '--projects', USAGE) ?? DEFAULT_PROJECTS;
 const task = args.find((a, i) => !a.startsWith('--') && !['--baseline', '--projects'].includes(args[i - 1]));
 
-if ((windowArg && task) || (!windowArg && !task)) usage();
+if ((windowArg && task) || (!windowArg && !task)) usage(USAGE);
 
 // Validated before any scanning so a bad window never leaves partial stdout behind it.
 let from, to;
 if (windowArg) {
   [from, to] = windowArg.split('..');
-  if (!validDay(from) || !validDay(to) || from > to) usage();
+  if (!validDay(from) || !validDay(to) || from > to) usage(USAGE);
 }
 
 try {
   const scan = scanProjects(projectsDir);
-  console.log(`malformed lines: ${scan.malformed}`);
+  // Most skipped lines are a normal entry kind (usage lines with no requestId), not broken JSON,
+  // so naming both counts separately avoids implying corruption that isn't there.
+  console.log(`skipped lines: ${scan.malformed} (bad JSON ${scan.badJson}, usage without requestId ${scan.noRequestId})`);
   if (windowArg) {
     const b = baseline(scan, from, to);
     if (!b.units) {
@@ -76,6 +65,6 @@ try {
     for (const [unit, t] of Object.entries(byUnit)) console.log(`  ${unit}  ${fmt(t)}`);
   }
 } catch (err) {
-  console.error(err.cause ? `${err.message}\n  cause: ${err.cause.message}` : err.message);
+  printError(err);
   process.exit(1);
 }

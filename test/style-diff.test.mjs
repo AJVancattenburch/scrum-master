@@ -42,6 +42,32 @@ test('diffDumps ignores differences within tolerance and normalization', () => {
   assert.deepEqual(diffDumps(design, app), []);
 });
 
+test('pairElements picks the nearest of several same-role candidates within radius (Task 5 deferred)', () => {
+  const design = dump([el('span Old', box(0, 0))]);
+  // Far is inserted before Near so a fallback that kept the first match instead of the closest
+  // one would wrongly pair Old with Far.
+  const app = dump([el('span Far', box(0, 6)), el('span Near', box(0, 3))]);
+  const { pairs, missing, extra } = pairElements(design, app);
+  assert.deepEqual(pairs.map(([d, a]) => [d.key, a.key]), [['span Old', 'span Near']]);
+  assert.deepEqual([missing.length, extra.map((e) => e.key)], [0, ['span Far']]);
+});
+
+test('pairElements falls back to role+geometry for a masked app element against an unmasked design element (Task 5 deferred)', () => {
+  const design = dump([el('p Hello', box(0, 0))]);
+  const app = dump([el('p [masked]', box(0, 2), {}, { text: 'SensitiveData', masked: true })]);
+  const { pairs, missing, extra } = pairElements(design, app);
+  assert.equal(pairs.length, 1);
+  assert.equal(pairs[0][0].key, 'p Hello');
+  assert.ok(pairs[0][1].masked);
+  assert.deepEqual([missing, extra], [[], []]);
+});
+
+test('diffDumps names the malformed side instead of throwing a bare TypeError', () => {
+  const good = dump([el('p Hello', box(0, 0))]);
+  assert.throws(() => diffDumps(dump(undefined), good), /^Error: malformed design dump: needs an elements array and root\.box$/);
+  assert.throws(() => diffDumps(good, { elements: [] }), /^Error: malformed app dump: needs an elements array and root\.box$/);
+});
+
 test('masked elements pair by geometry only and never emit text', () => {
   const masked = (text, b, props = {}) => el('p [masked]', b, props, { text, masked: true });
   // Bob comes first and shares Alice/Carol's literal key: if key-based matching ran for masked
