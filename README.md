@@ -127,6 +127,14 @@ node bin/design.mjs fidelity <task-file> <state>
 
 It reads the state's captured spec and `appUrl` from the matching repo profile, diffs it against the app, and writes `<state>.diff.png` under `.superpowers/fidelity/<task-id>/`. Exit codes: 0 pass, 1 the state is unreachable in the app or a style/hover/pixel message is undeviated, 2 a usage or input error (bad state name, no `appUrl`, no inventory entry, no captured spec, app unreachable).
 
+Audit open data needs (Tier A) against the gateway's OpenAPI spec and open wagon-circle camp items, writing `tickets/data-needs-audit-<date>.md`:
+
+```sh
+node bin/board.mjs data-audit [--gateway <path>] [--camp <path>]
+```
+
+It buckets each open data need `SERVED`, `SPEC_ONLY`, `NOT_IN_SPEC` or `AMBIGUOUS` against the spec's schemas, and links or relates it to open `ajv/` camp items by data-need id or task id. `SERVED` is per spec only — confirming it against Go code stays manual. `--gateway` and `--camp` default to `../monitiv-gateway` and `../wagon-circle`; `--snowflake` is a usage error (Tier B is deferred).
+
 `bin/stop-gate.mjs` runs as the `SubagentStop` hook for developers (`.claude/settings.json`). It blocks a developer whose report lacks a `WORKTREE:` line, whose worktree has uncommitted work, or whose diff-audit fails, up to twice; then it writes `.superpowers/stop-gate/<agent>.failed`.
 
 Run the tests:
@@ -142,3 +150,4 @@ npm test
 | playwright | Apache-2.0 |
 | pixelmatch | ISC        |
 | pngjs      | MIT        |
+| js-yaml    | MIT        |
