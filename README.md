@@ -142,6 +142,14 @@ node bin/design.mjs unpack <bundle.html> [--design <dir>]
 
 It writes `unpacked/template.html`, `unpacked/logic.js`, `unpacked/resources/<uuid>.<ext>` and `version.json`, refuses a non-empty `unpacked/`, and exits 1 listing every coverage unit (`state:<key>`, `hover:<handler>`, `focus:<handler>`) that no `inventory.json` state covers or excludes.
 
+Capture an inventoried screen's states as spec files:
+
+```sh
+node bin/design.mjs capture [--only <id>[,<id>...]]
+```
+
+It writes `states/<version>/<id>@<width>x<height>.png` and `.json` (the element dump plus hover sweep) at 1440x900 and 1560x940 per state. Without `--only` it also enforces the whole-design coverage check, exiting 1 on any uncovered or unexcluded coverage unit; `--only <ids>` skips that check, so a task can capture just the screens it names before every screen is inventoried. Exit codes: 0 every named state captured, 1 an unreachable state, a coverage gap, or any other error (a missing `version.json`, a missing `unpacked/`, a `props` variant); 2 a usage error.
+
 `bin/stop-gate.mjs` runs as the `SubagentStop` hook for developers (`.claude/settings.json`). It blocks a developer whose report lacks a `WORKTREE:` line, whose worktree has uncommitted work, or whose diff-audit fails, up to twice; then it writes `.superpowers/stop-gate/<agent>.failed`.
 
 Run the tests:

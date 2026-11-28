@@ -11,11 +11,13 @@
     "design": "artifacts/monitiv",
     "audit": { "codeExtensions": ["js", "mjs", "ts", "mts", "svelte"], "maxCommentRun": 2, "maxFileGrowth": 200, "phiTag": "data classification", "generated": ["packages/api-client/src/types/api.ts"] },
     "verification": [
-      "Start the app per the repo's CLAUDE.md before the gate; the gate runs the pixel diff, and every viewport must pass.",
+      "Start the app per the repo's CLAUDE.md before the gate; the gate's fidelity steps must pass, deviations excepted. Drive behavior the states don't cover: outside click, keyboard, live mode.",
       "Compare behavior with the task's prototype source: interactions, states, empty and error cases."
     ],
     "developerRules": [
-      "When the task ports or fixes a design from an Artifact, take colors, font sizes, spacing, borders and copy from the Artifact source’s CSS and markup, never by eye from a screenshot, and list in your report any value you couldn’t match."
+      "Take values from the state spec files, never by eye.",
+      "Design beats reuse: when `@monitiv/ui` lacks a needed prop or variant, extend the shared component (STANDARDS: extend or extract).",
+      "When the data lacks what the design shows, keep the layout, render `—` or hide only that sub-element, and report a data need; never drop the element."
     ]
   },
   "monitiv-gateway": {

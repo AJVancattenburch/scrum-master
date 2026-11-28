@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeBundle } from './helpers/make-bundle.mjs';
@@ -101,4 +101,15 @@ test('a malformed inventory.json leaves the design dir unwritten (I-1)', (t) => 
   assert.match(stderr, /is not valid JSON/);
   assert.ok(!existsSync(path.join(dir, 'unpacked')));
   assert.ok(!existsSync(path.join(dir, 'version.json')));
+});
+
+test('capture rejects unknown ids with exit 2 and runs without a coverage check under --only', (t) => {
+  const dir = tempDir(t, 'cap-cli-');
+  copyFileSync(fileURLToPath(new URL('./fixtures/states.html', import.meta.url)), path.join(dir, 'source.html'));
+  writeFileSync(path.join(dir, 'version.json'), JSON.stringify({ version: 'v1' }));
+  writeFileSync(path.join(dir, 'inventory.json'), JSON.stringify({ states: [{ id: 'modal.notes', kind: 'modal', route: '/', steps: [{ action: 'click', selector: '#open' }], target: '#modal', covers: [] }] }));
+  assert.equal(runCli(['capture', '--only', 'modal.nope', '--design', dir]).code, 2);
+  const { code, stdout } = runCli(['capture', '--only', 'modal.notes', '--design', dir]);
+  assert.equal(code, 0, stdout);
+  assert.match(stdout, /^captured modal.notes@1440x900$/m);
 });

@@ -8,6 +8,7 @@ Check every rule below explicitly, from `{{standardsPath}}`:
 
 The plan:
 {{task}}
+{{designStates}}
 
 FAIL the plan if any of these hold:
 - A path it creates or moves does not cite the rule (doc, section and rule) from the docs under Read these first that places it there.
