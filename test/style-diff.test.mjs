@@ -94,3 +94,14 @@ test('diffHovers reports changed after-values, missing and extra hovers by key',
   assert.deepEqual(diffHovers([h('span Go', 'x')], []), ['missing hover "span Go"']);
   assert.deepEqual(diffHovers([], [h('span Go', 'x')]), ['extra hover "span Go"']);
 });
+
+// I-1: a design-only loop over h.delta would miss this because 'color' never appears in the
+// design's delta, even though the app's hover visibly changes it.
+test('diffHovers reports a prop that only the app changes on hover', () => {
+  const design = [{ key: 'span Go', delta: { 'background-color': ['rgb(255, 255, 255)', 'rgb(204, 0, 0)'] } }];
+  const app = [{ key: 'span Go', delta: {
+    'background-color': ['rgb(255, 255, 255)', 'rgb(204, 0, 0)'],
+    color: ['rgb(0, 0, 0)', 'rgb(255, 255, 255)'],
+  } }];
+  assert.deepEqual(diffHovers(design, app), ['span Go hover color design=unchanged app=rgba(255, 255, 255, 1)']);
+});
