@@ -85,10 +85,10 @@ node bin/token-report.mjs --baseline 2026-11-17..2026-11-25
 
 The baseline prints the per-unit median of input, cache-write, cache-read and output tokens over units whose last subagent transcript ends in the window, plus `turns <role> n p95 max` used to size agents' `maxTurns`.
 
-Brief a helper from a task file (front matter `id`, `repo`, `worktree`, `lane`; optional `feature`, `url`, `complex`). It prints `MODEL: <model>` then the brief:
+Brief a helper from a task file (front matter `id`, `repo`, `worktree`, `lane`; optional indented `- item` lists `states` and `deviations`, plus `parent` and `gatedSha`). It prints `MODEL: <model>` then the brief:
 
 ```sh
-node bin/brief.mjs <developer|reviewer|tester|team-lead> tickets/tasks/<id>.md
+node bin/brief.mjs <plan-reviewer|developer|reviewer|tester|team-lead> tickets/tasks/<id>.md
 ```
 
 Gate a worktree with its repo's diff-audit and checks, plus the fidelity steps for every state named in a task file's `states:`. It prints a short PASS/FAIL summary, writes step logs under `.superpowers/gate/`, and exits 0 pass, 1 fail, 2 input or infrastructure error. Omitting `--task` skips the fidelity steps:
@@ -110,6 +110,10 @@ node bin/design.mjs unpack <bundle.html> [--design <dir>]
 ```
 
 It writes `unpacked/template.html`, `unpacked/logic.js`, `unpacked/resources/<uuid>.<ext>` and `version.json`, refuses a non-empty `unpacked/`, and exits 1 listing every coverage unit (`state:<key>`, `hover:<handler>`, `focus:<handler>`) that no `inventory.json` state covers or excludes.
+
+`inventory.json` (`{ "states": [...], "exclusions": [...] }`) is written directly by the agent inventorying a screen (CLAUDE.md stage 1), not generated. Each state: `{ id` (dotted lowercase, e.g. `modal.clinical-notes`), `kind` (`screen|modal|drawer|popover|tooltip|hover|expanded|stacked|empty|error`), `route`, `steps` (Playwright steps: `{ action, selector|role+name, value? }`), `target` (the selector to screenshot), `covers` (the coverage unit ids this state's markup/logic cover) `}`, plus optional `mask` (selectors to redact from the capture and the element dump — move `config.json`'s old global `hide`/`remove` lists here, per state) and `viewports` (override the default capture viewports). Each exclusion: `{ unit, reason }`.
+
+`app-recipes.json` holds one entry only for a state whose app path or DOM differs from the design bundle's: `{ "<state id>": { route?, steps?, target?, mask? } }`; an omitted field falls back to the inventory entry's own. The developer reports the real route/steps/target when a state is unreachable by the design's own selectors, and the orchestrator adds the entry before gating (CLAUDE.md stage 4).
 
 Capture an inventoried screen's states as spec files:
 

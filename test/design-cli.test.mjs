@@ -204,7 +204,7 @@ test('fidelity exits 2 when the app is unreachable at appUrl', async (t) => {
   const taskFile = fidelityTaskFile(dir);
   const { code, stderr } = await runFidelityCli(['fidelity', taskFile, 'modal.notes', '--design', dir, '--app-url', 'http://127.0.0.1:1/'], {}, fidelityOutDir(t));
   assert.equal(code, 2, stderr);
-  assert.match(stderr, /app not reachable at http:\/\/127\.0\.0\.1:1\/: start the app per the repo's CLAUDE.md/);
+  assert.match(stderr, /app not reachable at http:\/\/127\.0\.0\.1:1\/: start the app per CLAUDE.md stage 4/);
 });
 
 test('fidelity reports every current failure as deviated and exits 0 once each is covered by an open cleanup item', async (t) => {

@@ -10,7 +10,7 @@ const childEnv = (env) => (env ? { ...process.env, ...env } : process.env);
 // redefining this (I-2).
 export function runCli(bin, args) {
   try {
-    return { stdout: execFileSync(process.execPath, [bin, ...args], { encoding: 'utf8', env: childEnv() }), code: 0 };
+    return { stdout: execFileSync(process.execPath, [bin, ...args], { encoding: 'utf8' }), code: 0 };
   } catch (err) {
     return { stdout: err.stdout ?? '', stderr: err.stderr ?? '', code: err.status };
   }
