@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
-import { CAPTURE_VIEWPORTS, captureAll, checkCoverage, compareState, loadInventory, readVersion, specPath, stateDigest } from '../lib/design-capture.mjs';
+import { CAPTURE_VIEWPORTS, captureAll, checkCoverage, compareState, diffVersions, loadInventory, readVersion, specPath, stateDigest } from '../lib/design-capture.mjs';
 import { tempDir } from './helpers/temp-dir.mjs';
 
 const state = (extra = {}) => ({ id: 'modal.notes', kind: 'modal', route: '/', steps: [], target: '.modal', covers: ['state:modalOpen'], ...extra });
@@ -179,4 +179,27 @@ test('compareState rejects when the modal never opens', async (t) => {
   // assert.rejects matches against Error#toString(), which prepends "Error: ", so this can't
   // anchor on ^ (same deviation class as Part 1's Timeout regex).
   await assert.rejects(compareFixture(t, noHandler), /target .+ not visible$/);
+});
+
+test('diffVersions lists added, removed and changed states and unit changes', (t) => {
+  const dir = tempDir(t, 'versions-');
+  const dump = (color) => ({ root: { box: { x: 0, y: 0, width: 10, height: 10 } }, elements: [{ key: 'p Hi', role: 'p', text: 'Hi', box: { x: 0, y: 0, width: 10, height: 10 }, props: { color }, masked: false }] });
+  const put = (v, name, color, hovers = []) => {
+    mkdirSync(path.join(dir, 'states', v), { recursive: true });
+    writeFileSync(path.join(dir, 'states', v, `${name}.json`), JSON.stringify({ dump: dump(color), hovers }));
+  };
+  const hover = (after) => [{ key: 'span Go', delta: { 'background-color': ['rgb(255, 255, 255)', after] } }];
+  put('a', 'modal.same@1440x900', 'rgb(0, 0, 0)'); put('b', 'modal.same@1440x900', 'rgb(0, 0, 0)');
+  // Hover-only change (no dump diff) so a mutation that drops diffHovers from the message
+  // list is caught even though it would otherwise still see the color diff below.
+  put('a', 'modal.changed@1440x900', 'rgb(0, 0, 0)', hover('rgb(204, 0, 0)')); put('b', 'modal.changed@1440x900', 'rgb(9, 9, 9)', hover('rgb(0, 0, 204)'));
+  put('a', 'modal.gone@1440x900', 'rgb(0, 0, 0)'); put('b', 'modal.new@1440x900', 'rgb(0, 0, 0)');
+  const md = diffVersions({ dir, prev: 'a', next: 'b', prevUnits: ['state:x', 'state:y'], nextUnits: ['state:y', 'state:z'] });
+  assert.match(md, /## Added states \(1\)\n- modal\.new@1440x900/);
+  assert.match(md, /## Removed states \(1\)\n- modal\.gone@1440x900/);
+  // normalizeValue keeps spaces inside rgba(...), so \S+ as the brief wrote it never matches; .+ does (same fix as style-diff.test.mjs).
+  assert.match(md, /## Changed states \(1\)\n- modal\.changed@1440x900\n  - p Hi color design=.+ app=.+\n  - span Go hover background-color design=.+ app=.+/);
+  assert.doesNotMatch(md, /modal\.same/);
+  assert.match(md, /## Coverage units added \(1\)\n- state:z/);
+  assert.match(md, /## Coverage units removed \(1\)\n- state:x/);
 });
