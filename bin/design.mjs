@@ -109,7 +109,9 @@ async function fidelity(taskFile, state) {
   try {
     // M5: a dev server that accepts the connection and then hangs would otherwise block this
     // step until the gate's 15-minute STEP_TIMEOUT_MS instead of failing fast as unreachable.
-    await fetch(appUrl, { signal: AbortSignal.timeout(5000) });
+    // redirect: 'manual' stops fetch from following a fast 3xx into a slow-rendering target, which
+    // would otherwise attribute the target's render time to this probe and trip the 5s timeout.
+    await fetch(appUrl, { signal: AbortSignal.timeout(5000), redirect: 'manual' });
   } catch (cause) {
     const unreachable = new Error(`app not reachable at ${appUrl}: start the app per CLAUDE.md stage 4 (its profile's appStart command, from the worktree)`, { cause });
     unreachable.code = 'EINPUT';

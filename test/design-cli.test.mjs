@@ -207,6 +207,26 @@ test('fidelity exits 2 when the app is unreachable at appUrl', async (t) => {
   assert.match(stderr, /app not reachable at http:\/\/127\.0\.0\.1:1\/: start the app per CLAUDE.md stage 4/);
 });
 
+// M5 regression: a fetch() that follows redirects would attribute the redirect target's own
+// latency to this probe, aborting at the 5s timeout even though the server answered immediately.
+test('fidelity treats a fast redirect to a slow target as reachable', async (t) => {
+  const dir = await fidelityDesignDir(t);
+  const html = readFileSync(FIDELITY_STATES, 'utf8');
+  const appUrl = await new Promise((resolve) => {
+    const server = createServer((req, res) => {
+      if (req.url === '/') { res.writeHead(307, { Location: '/slow' }); res.end(); return; }
+      setTimeout(() => res.end(html), 5500);
+    });
+    server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}/`));
+    t.after(() => server.close());
+  });
+  const taskFile = fidelityTaskFile(dir);
+  const { code, stdout, stderr } = await runFidelityCli(['fidelity', taskFile, 'modal.notes', '--design', dir, '--app-url', appUrl], {}, fidelityOutDir(t));
+  assert.notEqual(code, 2, stderr);
+  if (stderr) assert.doesNotMatch(stderr, /app not reachable/);
+  assert.match(stdout, /^fidelity modal\.notes: PASS/m);
+});
+
 test('fidelity reports every current failure as deviated and exits 0 once each is covered by an open cleanup item', async (t) => {
   const dir = await fidelityDesignDir(t);
   const changed = readFileSync(FIDELITY_STATES, 'utf8').replace('background: #eef', 'background: #111');
