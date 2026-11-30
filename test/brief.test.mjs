@@ -13,11 +13,12 @@ const profiles = loadProfiles();
 const template = (role) => readFileSync(new URL(`../briefs/${role}.md`, import.meta.url), 'utf8');
 const ROOT = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
 const BIN = path.join(ROOT, 'bin', 'brief.mjs');
-const taskText = (repo, extra = '', worktree = '/abs/wt') => `---\nid: T9\nrepo: ${repo}\nworktree: ${worktree}\nlane: M\n${extra}---\n## Goal\nDo it.\n`;
+const ACCEPTED = '## Goal\nDo it.\n## Acceptance\n- it works\n';
+const taskText = (repo, extra = '', worktree = '/abs/wt', body = ACCEPTED) => `---\nid: T9\nrepo: ${repo}\nworktree: ${worktree}\nlane: M\n${extra}---\n${body}`;
 
 const rolesFor = (repo) => ROLES.filter((r) => r !== 'tester' || profiles[repo].tester !== false);
-const brief = (role, repo, extra) => {
-  const task = parseTask(taskText(repo, extra));
+const brief = (role, repo, extra, body) => {
+  const task = parseTask(taskText(repo, extra, undefined, body));
   const vars = briefVars({ role, task, profile: { name: repo, ...profiles[repo] }, standards: '- KISS', standardsPath: '/abs/STANDARDS.md', root: '/abs/sm', taskFile: '/abs/sm/tickets/tasks/T9.md' });
   return renderTemplate(template(role), vars);
 };
@@ -293,4 +294,51 @@ test('the tester skips the gate when the orchestrator already passed it on HEAD,
   assert.match(gated, /Run the gate at most once\./);
   assert.throws(() => parseTask(taskText('monitiv-gateway', 'gatedSha: HEAD;rm\n')), { code: 'EINPUT', message: /gatedSha must not contain|gatedSha must be/ });
   assert.throws(() => parseTask(taskText('monitiv-gateway', 'gatedSha: HEAD\n')), { code: 'EINPUT', message: /gatedSha must be a 7-40 character hex/ });
+});
+
+test('developer and tester briefs show the acceptance list once, with the definition of done; other roles keep it in the task', () => {
+  const body = '## Goal\nDo it.\n## Acceptance\n- navigate home health → bridging: no status filter applied\n## Notes\nkeep\n';
+  for (const role of ['developer', 'tester']) {
+    const text = brief(role, 'monitiv-frontend', '', body);
+    assert.match(text, /Acceptance \(user-visible behaviors\):\n- navigate home health → bridging: no status filter applied\nDefinition of done: before hand-back, prove every acceptance item against the running app or stack/, role);
+    assert.match(text, /one line per item: PASS or FAIL/, role);
+    assert.equal(text.split('no status filter applied').length, 2, role);
+    assert.match(text, /## Notes\nkeep/, role);
+  }
+  for (const role of ['reviewer', 'plan-reviewer']) assert.match(brief(role, 'monitiv-frontend', '', body), /## Acceptance\n- navigate home health/, role);
+});
+
+test('developer and tester need acceptance or noAcceptance; a unit does not inherit its parent\'s; other roles need neither', () => {
+  const bare = '## Goal\nDo it.\n## Acceptance\n\n';
+  for (const role of ['developer', 'tester']) {
+    assert.throws(() => brief(role, 'monitiv-frontend', '', bare), { code: 'EINPUT', message: /has no acceptance: add a `## Acceptance` checklist .* or declare `noAcceptance: <reason>`/ }, role);
+    assert.throws(() => brief(role, 'monitiv-frontend', 'parent: T8\n', bare), { code: 'EINPUT' }, role);
+    assert.match(brief(role, 'monitiv-frontend', 'noAcceptance: tooling only\n', bare), /Acceptance: none \(noAcceptance: tooling only\); unit tests and the gate define done\./, role);
+  }
+  for (const role of ['reviewer', 'plan-reviewer']) assert.doesNotThrow(() => brief(role, 'monitiv-frontend', '', bare), role);
+});
+
+test('only the developer and tester briefs open with the patient-data rules for live checks', () => {
+  for (const repo of ['monitiv-frontend', 'monitiv-gateway']) {
+    for (const role of ROLES.filter((r) => r !== 'team-lead')) {
+      if (role === 'tester' && profiles[repo].tester === false) continue;
+      const text = brief(role, repo);
+      assert.equal(text.startsWith('Live checks must keep patient data out of your output:'), ['developer', 'tester'].includes(role), `${role} ${repo}`);
+    }
+  }
+  const text = brief('tester', 'monitiv-frontend');
+  for (const rule of [/return only counts and booleans, computed in-page/, /Never call `innerText`, `textContent` or `content\(\)` on the body or a row container/, /`page\.on\('request'\)`: path and query only, never response bodies/, /Save screenshots to disk for the user; never open them/, /field presence \(present, null or empty\)/, /Read tokens from env files in-process; never print them/]) assert.match(text, rule);
+});
+
+test('CLI exits 2 for a developer task with no acceptance and prints the list or the waiver otherwise', (t) => {
+  const repo = makeTempRepo('monitiv-gateway', t);
+  const missing = runCli(['developer', writeTaskFile(t, taskText('monitiv-gateway', '', repo, '## Goal\nDo it.\n'))]);
+  assert.equal(missing.code, 2);
+  assert.match(missing.stderr, /brief: task has no acceptance/);
+  const listed = runCli(['developer', writeTaskFile(t, taskText('monitiv-gateway', '', repo))]);
+  assert.equal(listed.code, 0);
+  assert.match(listed.stdout, /Acceptance \(user-visible behaviors\):\n- it works\n/);
+  const waived = runCli(['developer', writeTaskFile(t, taskText('monitiv-gateway', 'noAcceptance: refactor only\n', repo, '## Goal\nDo it.\n'))]);
+  assert.equal(waived.code, 0);
+  assert.match(waived.stdout, /noAcceptance: refactor only/);
 });
