@@ -1,3 +1,5 @@
+{{liveDataRules}}
+
 You are the tester for task {{id}} in `{{repo}}`. Do not fix anything in `{{worktree}}`; report it.
 
 Read these first:
@@ -13,6 +15,7 @@ Run each command exactly as written; do not compose shell variables, pipes or lo
 
 The task under test:
 {{task}}
+{{acceptance}}
 
 Stop and report instead of continuing if:
 {{escalations}}

@@ -85,7 +85,7 @@ node bin/token-report.mjs --baseline 2026-11-17..2026-11-25
 
 The baseline prints the per-unit median of input, cache-write, cache-read and output tokens over units whose last subagent transcript ends in the window, plus `turns <role> n p95 max` used to size agents' `maxTurns`.
 
-Brief a helper from a task file (front matter `id`, `repo`, `worktree`, `lane`; optional indented `- item` lists `states` and `deviations`, plus `parent` and `gatedSha`). It prints `MODEL: <model>` then the brief:
+Brief a helper from a task file (front matter `id`, `repo`, `worktree`, `lane`; optional indented `- item` lists `states` and `deviations`, plus `parent`, `gatedSha` and `noAcceptance`). A developer or tester brief needs a `## Acceptance` body section, a checklist of user-visible behaviors that the helper proves against the running app and reports PASS/FAIL per item, or `noAcceptance: <reason>`; without either it exits 2. A unit does not inherit its parent's. Both briefs open with the patient-data rules for live checks. It prints `MODEL: <model>` then the brief:
 
 ```sh
 node bin/brief.mjs <plan-reviewer|developer|reviewer|tester|team-lead> tickets/tasks/<id>.md
