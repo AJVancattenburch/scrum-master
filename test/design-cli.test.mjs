@@ -264,6 +264,18 @@ test('diff writes a version-update report and prints the summary counts', (t) =>
   assert.ok(existsSync(path.join(curDir, 'design-updates', 'b.md')));
 });
 
+// Exercises designProfile()'s profile path (no --design), proving --app-url overrides
+// profile.appUrl there too, not only on the explicit --design path the tests above cover.
+// `modal.goals` is a real state captured in the repo's single design profile (monitiv-frontend).
+test('fidelity on the profile path (no --design) still honors an --app-url override', async (t) => {
+  const dir = tempDir(t, 'fidelity-profile-');
+  const taskFile = path.join(dir, 'task.md');
+  writeFileSync(taskFile, '---\nid: T9\nrepo: monitiv-frontend\nworktree: /abs/wt\nlane: M\nstates:\n  - modal.goals\n---\n## Goal\nDo it.\n');
+  const { code, stderr } = await runFidelityCli(['fidelity', taskFile, 'modal.goals', '--app-url', 'http://127.0.0.1:1/'], {}, fidelityOutDir(t));
+  assert.equal(code, 2, stderr);
+  assert.match(stderr, /app not reachable at http:\/\/127\.0\.0\.1:1\/: start the app per CLAUDE.md stage 4/);
+});
+
 test('diff without --prev exits 2', (t) => {
   const curDir = tempDir(t, 'diff-cur-');
   const { code, stderr } = runCli(['diff', '--design', curDir]);
