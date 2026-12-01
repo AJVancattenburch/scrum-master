@@ -27,7 +27,7 @@ function designProfile() {
   const profiles = Object.values(loadProfiles()).filter((p) => p.design);
   if (profiles.length !== 1) throw new Error(`expected exactly one repo profile with a "design" key in config/repos.json, found ${profiles.length}`);
   const [profile] = profiles;
-  return { dir: path.resolve(root, profile.design), appUrl: profile.appUrl };
+  return { dir: path.resolve(root, profile.design), appUrl: flag(args, '--app-url', USAGE) ?? profile.appUrl };
 }
 
 function uncoveredLine(unit, details) {

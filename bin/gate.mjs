@@ -11,11 +11,11 @@ function main(argv) {
   let steps;
   let logDir;
   try {
-    const { worktree, taskFile } = parseGateArgs(argv);
+    const { worktree, taskFile, appUrl } = parseGateArgs(argv);
     const profile = resolveProfile(worktree);
     const branch = git(worktree, ['rev-parse', '--abbrev-ref', 'HEAD']).trim();
     logDir = path.join(root, '.superpowers', 'gate', `${profile.name}-${branch.replace(/[^\w.-]/g, '_')}`);
-    steps = gateSteps({ worktree, profile, taskFile, designScript: path.join(root, 'bin', 'design.mjs') });
+    steps = gateSteps({ worktree, profile, taskFile, appUrl, designScript: path.join(root, 'bin', 'design.mjs') });
   } catch (error) {
     console.error(error.message);
     return 2;

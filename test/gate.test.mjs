@@ -11,9 +11,21 @@ const step = (name, ok, output = '') => ({ name, run: () => ({ ok, output }) });
 const profiles = loadProfiles();
 
 test('parseGateArgs accepts an optional --task and rejects anything else', () => {
-  assert.deepEqual(parseGateArgs(['/wt']), { worktree: '/wt', taskFile: null });
+  assert.deepEqual(parseGateArgs(['/wt']), { worktree: '/wt', taskFile: null, appUrl: null });
   assert.equal(parseGateArgs(['/wt', '--task', '/t.md']).taskFile, '/t.md');
-  for (const bad of [['/wt', '--task'], ['/wt', '--feature', 'a', '--url', 'b'], ['--task', '/t.md']]) assert.throws(() => parseGateArgs(bad), /usage: gate\.mjs <worktree> \[--task <task-file>\]/);
+  assert.equal(parseGateArgs(['/wt', '--task', '/t.md']).appUrl, null);
+  for (const bad of [['/wt', '--task'], ['/wt', '--feature', 'a', '--url', 'b'], ['--task', '/t.md']]) assert.throws(() => parseGateArgs(bad), /usage: gate\.mjs <worktree> \[--task <task-file> \[--app-url <url>\]\]/);
+});
+
+test('parseGateArgs accepts --app-url only alongside --task, and only with a parseable URL', () => {
+  const parsed = parseGateArgs(['/wt', '--task', '/t.md', '--app-url', 'http://localhost:5199']);
+  assert.deepEqual(parsed, { worktree: '/wt', taskFile: '/t.md', appUrl: 'http://localhost:5199' });
+  for (const bad of [
+    ['/wt', '--app-url', 'http://localhost:5199'],
+    ['/wt', '--task', '/t.md', '--app-url'],
+    ['/wt', '--task', '/t.md', '--app-url', 'not-a-url'],
+    ['/wt', '--task', '/t.md', '--app-url', 'http://x', 'extra'],
+  ]) assert.throws(() => parseGateArgs(bad), /usage: gate\.mjs <worktree> \[--task <task-file> \[--app-url <url>\]\]/);
 });
 
 test('gateSteps adds one fidelity step per state for a design profile and none for the gateway', (t) => {
@@ -26,6 +38,20 @@ test('gateSteps adds one fidelity step per state for a design profile and none f
   assert.deepEqual(names, ['diff-audit', 'fidelity:modal.a', 'fidelity:drawer.b']);
   const gw = { ...profiles['monitiv-gateway'], name: 'monitiv-gateway', gates: [] };
   assert.deepEqual(gateSteps({ worktree: '/wt', profile: gw, taskFile, designScript: '/d.mjs' }).map((s) => s.name), ['diff-audit']);
+});
+
+test('gateSteps carries --app-url through to the fidelity step command when given one', (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'gate-task-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const taskFile = path.join(dir, 't.md');
+  writeFileSync(taskFile, '---\nid: T9\nrepo: monitiv-frontend\nworktree: /wt\nlane: S\nstates:\n  - modal.a\n---\nx\n');
+  const echoArgs = path.join(dir, 'echo-args.mjs');
+  writeFileSync(echoArgs, 'console.log(process.argv.slice(2).join(" "));\n');
+  const fe = { ...profiles['monitiv-frontend'], name: 'monitiv-frontend', gates: [] };
+  const [, fidelity] = gateSteps({ worktree: tmpdir(), profile: fe, taskFile, appUrl: 'http://localhost:5199', designScript: echoArgs });
+  assert.match(fidelity.run().output, /--app-url http:\/\/localhost:5199$/m);
+  const [, noUrl] = gateSteps({ worktree: tmpdir(), profile: fe, taskFile, designScript: echoArgs });
+  assert.doesNotMatch(noUrl.run().output, /--app-url/);
 });
 
 test('gateSteps fails a design task that names no states unless it declares noStates', (t) => {

@@ -91,10 +91,10 @@ Brief a helper from a task file (front matter `id`, `repo`, `worktree`, `lane`; 
 node bin/brief.mjs <plan-reviewer|developer|reviewer|tester|team-lead> tickets/tasks/<id>.md
 ```
 
-Gate a worktree with its repo's diff-audit and checks, plus the fidelity steps for every state named in a task file's `states:` (a design task naming none fails `fidelity:states` unless it declares `noStates: <reason>`). It prints a short PASS/FAIL summary, writes step logs under `.superpowers/gate/`, and exits 0 pass, 1 fail, 2 input or infrastructure error. Omitting `--task` skips the fidelity steps:
+Gate a worktree with its repo's diff-audit and checks, plus the fidelity steps for every state named in a task file's `states:` (a design task naming none fails `fidelity:states` unless it declares `noStates: <reason>`). It prints a short PASS/FAIL summary, writes step logs under `.superpowers/gate/`, and exits 0 pass, 1 fail, 2 input or infrastructure error. Omitting `--task` skips the fidelity steps; `--app-url <url>` (only valid with `--task`) overrides the profile's `appUrl` for those steps, for gating a worktree whose dev server isn't on the profile's default port:
 
 ```sh
-node bin/gate.mjs <worktree> [--task <task-file>]
+node bin/gate.mjs <worktree> [--task <task-file> [--app-url <url>]]
 ```
 
 Audit only the comment and net file-growth (added minus removed lines) rules against `origin/<baseBranch>` (or a given ref):
