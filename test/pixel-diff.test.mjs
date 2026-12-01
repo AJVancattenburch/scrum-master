@@ -137,6 +137,17 @@ test('captureState sweep records hover deltas by dump key', () => withPage(async
   assert.deepEqual(hovers, [{ key: 'span Hover me', delta: { 'background-color': ['rgb(255, 255, 255)', 'rgb(204, 0, 0)'] } }]);
 }));
 
+test('captureState sweep ignores a running transition: the hover delta is still reported (C12)', () => withPage(async (page) => {
+  // A long transition stands in for the real app's `transition: background .1s ease-out`
+  // (T83-c12 Source): without disabling it, the "after" read lands mid-transition and the
+  // delta is missed or truncated, same symptom either way.
+  const original = readFileSync(new URL('fixtures/states.html', import.meta.url), 'utf8');
+  const transitionPath = path.join(tempDir('states-transition-'), 'states.html');
+  writeFileSync(transitionPath, original.replace('#hov { cursor: pointer; background: #fff; color: #000 }', '#hov { cursor: pointer; background: #fff; color: #000; transition: background 2s }'));
+  const { hovers } = await captureState(page, side({ url: `file://${transitionPath}` }), VIEW, { dump: true, sweep: true });
+  assert.deepEqual(hovers, [{ key: 'span Hover me', delta: { 'background-color': ['rgb(255, 255, 255)', 'rgb(204, 0, 0)'] } }]);
+}));
+
 test('captureState without options returns only the png', () => withPage(async (page) => {
   const result = await captureState(page, side(), VIEW);
   assert.deepEqual([result.dump, result.hovers], [null, null]);
