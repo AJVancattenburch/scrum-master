@@ -18,7 +18,7 @@ FAIL the plan if any of these hold:
 - The plan does work the task's Goal does not ask for.
 - A user-visible change in the plan cites no design state ID.
 
-Run each command exactly as written; do not compose shell variables, pipes or loops.
+Run each command exactly as written; do not compose shell variables, pipes or loops. Before asking camp or running a query about what a warehouse table or column means, grep `/Users/Anthony.Vancattenbur/pennant_apps/monitiv-gateway/docs/guides/004-feature-modules.md` for its name; it records the data rules with their camp IDs.
 
 Stop and report instead of continuing if:
 {{escalations}}
