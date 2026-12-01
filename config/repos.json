@@ -16,6 +16,7 @@
       "Compare behavior with the task's prototype source: interactions, states, empty and error cases."
     ],
     "developerRules": [
+      "Before asking camp or running a query about what a warehouse table or column means, grep `/Users/Anthony.Vancattenbur/pennant_apps/monitiv-gateway/docs/guides/004-feature-modules.md` for its name; it records the data rules with their camp IDs.",
       "Take values from the state spec files, never by eye.",
       "Design beats reuse: when `@monitiv/ui` lacks a needed prop or variant, extend the shared component (STANDARDS: extend or extract).",
       "When the data lacks what the design shows, keep the layout, render `—` or hide only that sub-element, and report a data need; never drop the element."
@@ -36,6 +37,9 @@
     ],
     "goToolchain": true,
     "audit": { "codeExtensions": ["go"], "maxCommentRun": 2, "maxFileGrowth": 200, "phiTag": "data classification" },
-    "tester": false
+    "tester": false,
+    "developerRules": [
+      "Before asking camp or running a query about what a warehouse table or column means, grep `docs/guides/004-feature-modules.md` for its name; it records the data rules with their camp IDs."
+    ]
   }
 }
