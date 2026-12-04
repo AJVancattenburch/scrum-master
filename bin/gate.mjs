@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { killGroup, withApp } from '../lib/app-server.mjs';
 import { gateSteps, parseGateArgs, runGate } from '../lib/gate.mjs';
-import { git } from '../lib/git.mjs';
+import { git, primaryCheckoutRoot } from '../lib/git.mjs';
 import { resolveProfile } from '../lib/repo-profile.mjs';
 
 const self = fileURLToPath(import.meta.url);
@@ -37,7 +37,7 @@ async function main(argv) {
     args = parseGateArgs(argv);
     profile = resolveProfile(args.worktree);
     const branch = git(args.worktree, ['rev-parse', '--abbrev-ref', 'HEAD']).trim();
-    logDir = path.join(root, '.superpowers', 'gate', `${profile.name}-${branch.replace(/[^\w.-]/g, '_')}`);
+    logDir = path.join(primaryCheckoutRoot(), '.superpowers', 'gate', `${profile.name}-${branch.replace(/[^\w.-]/g, '_')}`);
     steps = gateSteps({ ...args, profile, designScript: path.join(root, 'bin', 'design.mjs') });
   } catch (error) {
     console.error(error.message);

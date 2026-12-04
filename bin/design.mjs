@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { BOARD_PATH, loadBoard } from '../lib/board-store.mjs';
 import { inputError, parseTask } from '../lib/brief.mjs';
@@ -11,8 +10,9 @@ import { coverageUnits, unpackBundle, unresolvedSetStateDetails, versionStamp, w
 import { readJson } from '../lib/read-json.mjs';
 import { loadProfiles } from '../lib/repo-profile.mjs';
 import { flag, printError, usage } from '../lib/cli.mjs';
+import { primaryCheckoutRoot } from '../lib/git.mjs';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const root = primaryCheckoutRoot();
 // M7: lets tests redirect fidelity's diff-png output away from the real repo, same pattern as
 // BOARD_PATH.
 const FIDELITY_DIR = process.env.FIDELITY_DIR ?? path.join(root, '.superpowers', 'fidelity');

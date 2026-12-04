@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertBriefFits, assertShellLiteral, briefVars, inputError, modelFor, parseTask, renderTemplate, ROLES } from '../lib/brief.mjs';
 import { CommandError } from '../lib/command-error.mjs';
+import { primaryCheckoutRoot } from '../lib/git.mjs';
 import { resolveProfile } from '../lib/repo-profile.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -26,7 +27,7 @@ function main([role, taskArg]) {
     const standards = readFileSync(standardsPath, 'utf8').replace(/^# .*\n+/, '').trim();
     const template = readFileSync(path.join(root, 'briefs', `${role}.md`), 'utf8');
     const model = modelFor(role, task.fields.lane);
-    const output = `MODEL: ${model}\n\n${renderTemplate(template, briefVars({ role, task, profile, standards, standardsPath, root, taskFile }))}`;
+    const output = `MODEL: ${model}\n\n${renderTemplate(template, briefVars({ role, task, profile, standards, standardsPath, root, stateRoot: primaryCheckoutRoot(), taskFile }))}`;
     assertBriefFits(output, taskFile);
     console.log(output);
     return 0;

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { assertBriefFits, assertShellLiteral, briefVars, MAX_BRIEF_LINES, modelFor, parseTask, renderTemplate, ROLES } from '../lib/brief.mjs';
+import { primaryCheckoutRoot } from '../lib/git.mjs';
 import { loadProfiles } from '../lib/repo-profile.mjs';
 import { runCli as runCliHelper } from './helpers/run-cli.mjs';
 import { makeTempRepo } from './helpers/temp-repo.mjs';
@@ -221,7 +222,7 @@ test('CLI prints the model, an absolute report path and worktree', (t) => {
   const { code, stdout } = runCli(['developer', writeTaskFile(t, taskText('monitiv-gateway', '', repo))]);
   assert.equal(code, 0);
   assert.match(stdout, /^MODEL: opus\n/);
-  assert.ok(stdout.includes(`REPORT: ${ROOT}/.superpowers/reports/T9-developer.md`));
+  assert.ok(stdout.includes(`REPORT: ${primaryCheckoutRoot()}/.superpowers/reports/T9-developer.md`));
   assert.ok(stdout.includes(`WORKTREE: ${repo}`));
   const reviewer = runCli(['reviewer', writeTaskFile(t, taskText('monitiv-gateway', '', repo))]);
   assert.equal(reviewer.code, 0);

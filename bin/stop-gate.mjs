@@ -1,15 +1,13 @@
 #!/usr/bin/env node
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { auditReport } from '../lib/diff-audit.mjs';
-import { git } from '../lib/git.mjs';
+import { git, primaryCheckoutRoot } from '../lib/git.mjs';
 import { readJson } from '../lib/read-json.mjs';
 import { resolveProfile } from '../lib/repo-profile.mjs';
 import { decide, worktreeFrom } from '../lib/stop-gate.mjs';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const stateDir = process.env.STOP_GATE_STATE ?? path.join(root, '.superpowers', 'stop-gate');
+const stateDir = process.env.STOP_GATE_STATE ?? path.join(primaryCheckoutRoot(), '.superpowers', 'stop-gate');
 const STALE_COUNT_MS = 24 * 60 * 60 * 1000;
 
 function problemWith(worktree) {
