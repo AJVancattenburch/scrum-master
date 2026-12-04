@@ -1,12 +1,30 @@
 {
-  "env": { "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1" },
+  "env": {
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+  },
   "teammateMode": "tmux",
-  "permissions": { "additionalDirectories": ["../monitiv-frontend", "../monitiv-gateway"] },
+  "permissions": {
+    "additionalDirectories": [
+      "../monitiv-frontend",
+      "../monitiv-gateway"
+    ],
+    "allow": [
+      "Bash(node bin/board.mjs list)",
+      "Bash(node bin/board.mjs list *)",
+      "Bash(node bin/brief.mjs *)",
+      "Bash(node bin/explain-summary.mjs *)"
+    ]
+  },
   "hooks": {
     "SubagentStop": [
       {
         "matcher": "developer",
-        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/bin/stop-gate.mjs\"" }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/bin/stop-gate.mjs\""
+          }
+        ]
       }
     ]
   }
