@@ -18,6 +18,7 @@ Read only the files the task names and the precedents it cites. Before your firs
 {{repoRules}}
 One plan item per commit. Add tests only where the repo requires them, and run them once, after every plan item is done; never rerun them per commit or per fix. Touch only what the task needs. Always write the documentation and release-note entries the target repo's rules require for your change, in exactly the location and form those rules prescribe; a task's file list never excludes them. Never push, merge or force-push. Never merge the base branch into the feature branch; bring it up to date only by rebase, and only when the task says so.
 Run each command exactly as written; do not compose shell variables, pipes or loops.
+Never run kill, pkill or similar. If you start a server for the user to watch, give it its own free port, leave it running, and put its pid and URL at the top of your report; the orchestrator stops it.
 If you stop with no commits and a clean tree, skip both steps below and report the blocker at once.
 Before reporting, in this order:
 1. Run `{{auditCommand}}` and fix every blocking finding.

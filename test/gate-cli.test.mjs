@@ -19,19 +19,19 @@ test('CLI exits 2 with usage when given the retired --feature/--url flags', (t) 
   const repo = makeTempRepo('monitiv-gateway', t);
   const { code, stderr } = runCli([repo, '--feature', 'a', '--url', 'http://x']);
   assert.equal(code, 2);
-  assert.match(stderr, /usage: gate\.mjs <worktree> \[--task <task-file> \[--app-url <url>\]\]/);
+  assert.match(stderr, /usage: gate\.mjs <worktree> \[--task <task-file> \[--app-url <url> \| --start-app\]\]/);
 });
 
 test('CLI exits 2 with usage for --app-url without --task', (t) => {
   const repo = makeTempRepo('monitiv-gateway', t);
   const { code, stderr } = runCli([repo, '--app-url', 'http://localhost:5199']);
   assert.equal(code, 2);
-  assert.match(stderr, /usage: gate\.mjs <worktree> \[--task <task-file> \[--app-url <url>\]\]/);
+  assert.match(stderr, /usage: gate\.mjs <worktree> \[--task <task-file> \[--app-url <url> \| --start-app\]\]/);
 });
 
 test('CLI exits 2 with usage for an --app-url value new URL() cannot parse', (t) => {
   const repo = makeTempRepo('monitiv-gateway', t);
   const { code, stderr } = runCli([repo, '--task', '/t.md', '--app-url', 'not-a-url']);
   assert.equal(code, 2);
-  assert.match(stderr, /usage: gate\.mjs <worktree> \[--task <task-file> \[--app-url <url>\]\]/);
+  assert.match(stderr, /usage: gate\.mjs <worktree> \[--task <task-file> \[--app-url <url> \| --start-app\]\]/);
 });

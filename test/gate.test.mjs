@@ -9,23 +9,34 @@ import { loadProfiles } from '../lib/repo-profile.mjs';
 const logDir = () => mkdtempSync(path.join(tmpdir(), 'gate-'));
 const step = (name, ok, output = '') => ({ name, run: () => ({ ok, output }) });
 const profiles = loadProfiles();
+const USAGE = /usage: gate\.mjs <worktree> \[--task <task-file> \[--app-url <url> \| --start-app\]\]/;
 
 test('parseGateArgs accepts an optional --task and rejects anything else', () => {
-  assert.deepEqual(parseGateArgs(['/wt']), { worktree: '/wt', taskFile: null, appUrl: null });
+  assert.deepEqual(parseGateArgs(['/wt']), { worktree: '/wt', taskFile: null, appUrl: null, startApp: false });
   assert.equal(parseGateArgs(['/wt', '--task', '/t.md']).taskFile, '/t.md');
   assert.equal(parseGateArgs(['/wt', '--task', '/t.md']).appUrl, null);
-  for (const bad of [['/wt', '--task'], ['/wt', '--feature', 'a', '--url', 'b'], ['--task', '/t.md']]) assert.throws(() => parseGateArgs(bad), /usage: gate\.mjs <worktree> \[--task <task-file> \[--app-url <url>\]\]/);
+  for (const bad of [['/wt', '--task'], ['/wt', '--feature', 'a', '--url', 'b'], ['--task', '/t.md']]) assert.throws(() => parseGateArgs(bad), USAGE);
 });
 
 test('parseGateArgs accepts --app-url only alongside --task, and only with a parseable URL', () => {
   const parsed = parseGateArgs(['/wt', '--task', '/t.md', '--app-url', 'http://localhost:5199']);
-  assert.deepEqual(parsed, { worktree: '/wt', taskFile: '/t.md', appUrl: 'http://localhost:5199' });
+  assert.deepEqual(parsed, { worktree: '/wt', taskFile: '/t.md', appUrl: 'http://localhost:5199', startApp: false });
   for (const bad of [
     ['/wt', '--app-url', 'http://localhost:5199'],
     ['/wt', '--task', '/t.md', '--app-url'],
     ['/wt', '--task', '/t.md', '--app-url', 'not-a-url'],
     ['/wt', '--task', '/t.md', '--app-url', 'http://x', 'extra'],
-  ]) assert.throws(() => parseGateArgs(bad), /usage: gate\.mjs <worktree> \[--task <task-file> \[--app-url <url>\]\]/);
+  ]) assert.throws(() => parseGateArgs(bad), USAGE);
+});
+
+test('parseGateArgs accepts --start-app only alongside --task and never with --app-url', () => {
+  assert.deepEqual(parseGateArgs(['/wt', '--task', '/t.md', '--start-app']), { worktree: '/wt', taskFile: '/t.md', appUrl: null, startApp: true });
+  for (const bad of [
+    ['/wt', '--start-app'],
+    ['/wt', '--task', '/t.md', '--start-app', '--app-url', 'http://x'],
+    ['/wt', '--task', '/t.md', '--app-url', 'http://x', '--start-app'],
+    ['/wt', '--task', '/t.md', '--start-app', 'extra'],
+  ]) assert.throws(() => parseGateArgs(bad), USAGE, bad.join(' '));
 });
 
 test('gateSteps adds one fidelity step per state for a design profile and none for the gateway', (t) => {
@@ -36,6 +47,7 @@ test('gateSteps adds one fidelity step per state for a design profile and none f
   const fe = { ...profiles['monitiv-frontend'], name: 'monitiv-frontend', gates: [] };
   const names = gateSteps({ worktree: '/wt', profile: fe, taskFile, designScript: '/d.mjs' }).map((s) => s.name);
   assert.deepEqual(names, ['diff-audit', 'fidelity:modal.a', 'fidelity:drawer.b']);
+  assert.deepEqual(gateSteps({ worktree: '/wt', profile: fe, taskFile, designScript: '/d.mjs' }).map((s) => Boolean(s.needsApp)), [false, true, true]);
   const gw = { ...profiles['monitiv-gateway'], name: 'monitiv-gateway', gates: [] };
   assert.deepEqual(gateSteps({ worktree: '/wt', profile: gw, taskFile, designScript: '/d.mjs' }).map((s) => s.name), ['diff-audit']);
 });
@@ -63,6 +75,7 @@ test('gateSteps fails a design task that names no states unless it declares noSt
   writeFileSync(taskFile, `${head}---\nx\n`);
   const [, missing, ...rest] = gateSteps({ worktree: '/wt', profile: fe, taskFile, designScript: '/d.mjs' });
   assert.equal(missing.name, 'fidelity:states');
+  assert.equal(missing.needsApp, undefined);
   assert.deepEqual(rest, []);
   const result = missing.run();
   assert.equal(result.ok, false);

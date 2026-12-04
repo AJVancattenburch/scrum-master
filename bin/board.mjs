@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { BOARD_PATH as boardPath, BoardError, addItem, listLines, loadBoard, moveTask, saveBoard, updateItem } from '../lib/board-store.mjs';
 import { flag, printError } from '../lib/cli.mjs';
 import { runDataAudit } from '../lib/data-needs-audit.mjs';
+import { primaryCheckoutRoot } from '../lib/git.mjs';
 
-const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+const root = primaryCheckoutRoot();
 
 const USAGE = 'usage: board.mjs add <list> k=v… | set <id> k=v… | move <id> <index> | list [list] [--open] | data-audit [--gateway <path>] [--camp <path>]';
 

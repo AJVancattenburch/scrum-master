@@ -91,10 +91,12 @@ Brief a helper from a task file (front matter `id`, `repo`, `worktree`, `lane`; 
 node bin/brief.mjs <plan-reviewer|developer|reviewer|tester|team-lead> tickets/tasks/<id>.md
 ```
 
-Gate a worktree with its repo's diff-audit and checks, plus the fidelity steps for every state named in a task file's `states:` (a design task naming none fails `fidelity:states` unless it declares `noStates: <reason>`). It prints a short PASS/FAIL summary, writes step logs under `.superpowers/gate/`, and exits 0 pass, 1 fail, 2 input or infrastructure error. Omitting `--task` skips the fidelity steps; `--app-url <url>` (only valid with `--task`) overrides the profile's `appUrl` for those steps, for gating a worktree whose dev server isn't on the profile's default port:
+Gate a worktree with its repo's diff-audit and checks, plus the fidelity steps for every state named in a task file's `states:` (a design task naming none fails `fidelity:states` unless it declares `noStates: <reason>`). It prints a short PASS/FAIL summary, writes step logs under `.superpowers/gate/`, and exits 0 pass, 1 fail, 2 input or infrastructure error. Omitting `--task` skips the fidelity steps; `--app-url <url>` (only valid with `--task`) overrides the profile's `appUrl` for those steps, for gating a worktree whose dev server isn't on the profile's default port.
+
+`--start-app` (only valid with `--task`, never with `--app-url`) has the gate run the app itself. It finds a free port from 5190 up (never 5174 or 8080) and starts the profile's `appStart` from the worktree with `--port <port>` appended, in its own process group. It waits up to 120s for the URL to answer; on failure it prints the last lines of server output (log at `.superpowers/gate/<profile>-<branch>.app.log`). It then runs the steps against that URL. Afterwards, including on failure, SIGINT or SIGTERM, it kills the process group and confirms the port is free. It starts nothing when no fidelity step runs. Helper briefs use it, so no helper ever needs a kill command:
 
 ```sh
-node bin/gate.mjs <worktree> [--task <task-file> [--app-url <url>]]
+node bin/gate.mjs <worktree> [--task <task-file> [--app-url <url> | --start-app]]
 ```
 
 Audit only the comment and net file-growth (added minus removed lines) rules against `origin/<baseBranch>` (or a given ref):
