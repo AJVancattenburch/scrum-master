@@ -19,7 +19,8 @@
       "Before asking camp or running a query about what a warehouse table or column means, grep `/Users/Anthony.Vancattenbur/pennant_apps/monitiv-gateway/docs/guides/004-feature-modules.md` for its name; it records the data rules with their camp IDs.",
       "Take values from the state spec files, never by eye.",
       "Design beats reuse: when `@monitiv/ui` lacks a needed prop or variant, extend the shared component (STANDARDS: extend or extract).",
-      "When the data lacks what the design shows, keep the layout, render `—` or hide only that sub-element, and report a data need; never drop the element."
+      "When the data lacks what the design shows, keep the layout, render `—` or hide only that sub-element, and report a data need; never drop the element.",
+      "In a fresh worktree, a hand-run `pnpm --filter <app> check` fails with a missing workspace-package module (e.g. `@monitiv/telemetry/errors`) because it skips turbo's `^build` dependency; run `pnpm --filter <app>... build` once after install, or run `pnpm check` (what the gate runs) instead."
     ]
   },
   "monitiv-gateway": {
