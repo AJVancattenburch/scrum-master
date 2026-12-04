@@ -12,7 +12,7 @@
     "appStart": "pnpm dev:insight -- --strictPort",
     "audit": { "codeExtensions": ["js", "mjs", "ts", "mts", "svelte"], "maxCommentRun": 2, "maxFileGrowth": 200, "phiTag": "data classification", "generated": ["packages/api-client/src/types/api.ts"] },
     "verification": [
-      "Start the app with this profile's appStart command (CLAUDE.md stage 4) before the gate; the gate's fidelity steps must pass, deviations excepted. Drive behavior the states don't cover: outside click, keyboard, live mode.",
+      "The gate's fidelity steps must pass, deviations excepted. Drive behavior the states don't cover (outside click, keyboard, live mode) against an app you start with this profile's appStart command plus `--port` and a free port other than 5174 or 8080.",
       "Compare behavior with the task's prototype source: interactions, states, empty and error cases."
     ],
     "developerRules": [

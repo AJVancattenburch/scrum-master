@@ -81,14 +81,16 @@ test('designStates points developer, reviewer and plan-reviewer at spec files; g
   assert.equal(gw.designStates, '');
 });
 
-test('designStates lists a deviation line under its state, and gateCommand gains --task only for a design profile', (t) => {
+test('designStates lists a deviation line under its state, and gateCommand gains --task only for a design profile and --start-app only with appStart', (t) => {
   const dir = designFixture(t);
   const devLine = 'modal.notes | data-gap | span Go design=rgba(1,1,1,1) app=rgba(2,2,2,1) | C1 | lastSyncedAt not served';
   const profile = { ...profiles['monitiv-frontend'], name: 'monitiv-frontend', design: dir };
   const task = parseTask(taskText('monitiv-frontend', `states:\n  - modal.notes\ndeviations:\n  - ${devLine}\n`));
   const vars = briefVars({ role: 'developer', task, profile, standards: '', standardsPath: '/s', root: ROOT, taskFile: '/t.md' });
   assert.match(vars.designStates, new RegExp(`  deviation: ${devLine.replace(/[.|()]/g, '\\$&')}$`, 'm'));
-  assert.match(vars.gateCommand, /--task \/t\.md$/);
+  assert.match(vars.gateCommand, /--task \/t\.md --start-app$/);
+  const { appStart, ...noStart } = profile;
+  assert.match(briefVars({ role: 'developer', task, profile: noStart, standards: '', standardsPath: '/s', root: ROOT, taskFile: '/t.md' }).gateCommand, /--task \/t\.md$/);
   const gwTask = parseTask(taskText('monitiv-gateway'));
   const gwVars = briefVars({ role: 'developer', task: gwTask, profile: { ...profiles['monitiv-gateway'], name: 'monitiv-gateway' }, standards: '', standardsPath: '/s', root: ROOT, taskFile: '/t.md' });
   assert.doesNotMatch(gwVars.gateCommand, /--task/);
@@ -287,8 +289,7 @@ test('the gateway has no tester: briefing one fails and its lead never runs one'
 
 test('the tester skips the gate when the orchestrator already passed it on HEAD, and runs it at most once', () => {
   const plain = brief('tester', 'monitiv-frontend');
-  const fe = profiles['monitiv-frontend'];
-  assert.ok(plain.includes(`1. Start \`${fe.appStart}\` in the background from \`/abs/wt\` before the gate; it must serve ${fe.appUrl}; stop it once the gate finishes. Run \`node /abs/sm/bin/gate.mjs /abs/wt --task /abs/sm/tickets/tasks/T9.md\`. Paste its summary as-is. Run the gate at most once.`));
+  assert.ok(plain.includes('1. The gate starts and stops the app itself (`--start-app`); don\'t start one for it. Run `node /abs/sm/bin/gate.mjs /abs/wt --task /abs/sm/tickets/tasks/T9.md --start-app`. Paste its summary as-is. Run the gate at most once.'));
   const gated = brief('tester', 'monitiv-frontend', 'gatedSha: 32bc226\n');
   assert.match(gated, /already passed the gate at 32bc226\. Run `git -C \/abs\/wt rev-parse HEAD`: if it starts with 32bc226, skip the gate/);
   assert.match(gated, /Run the gate at most once\./);
@@ -316,6 +317,15 @@ test('developer and tester need acceptance or noAcceptance; a unit does not inhe
     assert.match(brief(role, 'monitiv-frontend', 'noAcceptance: tooling only\n', bare), /Acceptance: none \(noAcceptance: tooling only\); unit tests and the gate define done\./, role);
   }
   for (const role of ['reviewer', 'plan-reviewer']) assert.doesNotThrow(() => brief(role, 'monitiv-frontend', '', bare), role);
+});
+
+test('developer and tester briefs forbid kill commands and never ask for a server on the profile port', () => {
+  const rule = 'Never run kill, pkill or similar. If you start a server for the user to watch, give it its own free port, leave it running, and put its pid and URL at the top of your report; the orchestrator stops it.';
+  for (const [role, repo] of [['developer', 'monitiv-frontend'], ['tester', 'monitiv-frontend'], ['developer', 'monitiv-gateway']]) {
+    const text = brief(role, repo);
+    assert.ok(text.includes(rule), `${role} ${repo}`);
+    assert.doesNotMatch(text, /it must serve|stop it once the gate finishes/, `${role} ${repo}`);
+  }
 });
 
 test('only the developer and tester briefs open with the patient-data rules for live checks', () => {
