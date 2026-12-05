@@ -25,11 +25,11 @@ test('invalid deviations fail: cleanup not open, visual without approval, stale'
   assert.ok(notOpen.some((f) => /C2 is not an open cleanup item/.test(f)));
   const visual = `modal.notes | visual | ${MSG} | C1 | blocker`;
   const { approvedBy } = resolveApp('web-insight');
-  const visualFailures = (line, pattern = approvedBy) => applyDeviations([MSG], deviationsFor([line], 'modal.notes'), board, pattern).failures;
-  assert.ok(visualFailures(visual).some((f) => /visual deviation needs approvedBy/.test(f)));
-  assert.deepEqual(visualFailures(`${visual} | approvedBy: camp AJV-031`), []);
-  assert.deepEqual(visualFailures(`${visual} | approvedBy: Brookie (PM), relayed by user, 2026-11-28`), []);
-  assert.ok(visualFailures(`${visual} | approvedBy: me`).some((f) => /approvedBy/.test(f)));
+  const visualFailures = (line, pattern) => applyDeviations([MSG], deviationsFor([line], 'modal.notes'), board, pattern).failures;
+  assert.ok(visualFailures(visual, approvedBy).some((f) => /visual deviation needs approvedBy/.test(f)));
+  assert.deepEqual(visualFailures(`${visual} | approvedBy: camp AJV-031`, approvedBy), []);
+  assert.deepEqual(visualFailures(`${visual} | approvedBy: Brookie (PM), relayed by user, 2026-11-28`, approvedBy), []);
+  assert.ok(visualFailures(`${visual} | approvedBy: me`, approvedBy).some((f) => /approvedBy/.test(f)));
   assert.deepEqual(visualFailures(`${visual} | approvedBy: camp AJV-12`, undefined), [`invalid deviation (app.json has no "approvedBy", so no visual deviation can be approved): ${visual} | approvedBy: camp AJV-12`]);
   assert.ok(applyDeviations([], deviationsFor([dev(MSG)], 'modal.notes'), board).failures.some((f) => /stale deviation/.test(f)));
 });
