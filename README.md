@@ -147,6 +147,8 @@ node bin/design.mjs diff --prev <prev-dir> [--design <dir>]
 
 The `/design-update <bundle.html>` command sequences `unpack`, the user-confirmed archive swap, `capture --only` and `diff` to turn a new design bundle into a reviewed set of tickets (`.claude/commands/design-update.md`).
 
+Every `board.mjs` command takes `--app <name>` to pick an app (`apps/<name>/app.json`; defaults to the only app, and several apps need it); until `apps/<name>/board.json` exists it keeps using the root `board.json` and `tickets/`, and its `repo` values are the keys of the app's `repos` map plus `both`.
+
 Audit open data needs (Tier A) against the gateway's OpenAPI spec and open wagon-circle camp items, writing `tickets/data-needs-audit-<date>.md`:
 
 ```sh
