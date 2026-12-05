@@ -1,15 +1,19 @@
 #!/usr/bin/env node
+import { readdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { baseline, dominant, inRange, scanProjects, sessionTimeline, sessionsByDay, sumBreakdowns, taskReport } from '../lib/token-usage.mjs';
+import { baseline, dayReport, dominant, inRange, mergeScans, ROLE_RULES, scanProjects, sessionTimeline, sessionsByDay, sumBreakdowns, taskReport, tokenTotal } from '../lib/token-usage.mjs';
+import { readJson } from '../lib/read-json.mjs';
 import { flag, printError, usage } from '../lib/cli.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const USAGE = 'usage: token-report.mjs <task-id> [--projects <dir>]\n       token-report.mjs --baseline <yyyy-mm-dd>..<yyyy-mm-dd> [--projects <dir>]\n       token-report.mjs --timeline <session-id> [--projects <dir>]';
+const USAGE = 'usage: token-report.mjs <task-id> [--projects <dir>]\n       token-report.mjs --baseline <yyyy-mm-dd>..<yyyy-mm-dd> [--projects <dir>]\n       token-report.mjs --timeline <session-id> [--projects <dir>]\n       token-report.mjs --day <yyyy-mm-dd> [--projects <dir>]';
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 // Claude Code names a project's transcript folder after its absolute path, with each non-alphanumeric character turned into "-".
-const DEFAULT_PROJECTS = path.join(os.homedir(), '.claude', 'projects', root.replace(/[^A-Za-z0-9]/g, '-'));
+const encodeProject = (dir) => dir.replace(/[^A-Za-z0-9]/g, '-');
+const PROJECTS_ROOT = path.join(os.homedir(), '.claude', 'projects');
+const DEFAULT_PROJECTS = path.join(PROJECTS_ROOT, encodeProject(root));
 const args = process.argv.slice(2);
 const fmt = (t) => Object.entries(t).map(([k, v]) => `${k}=${v}`).join(' ');
 const SLOWEST = 5;
@@ -29,10 +33,12 @@ function validDay(s) {
 // flag() already returns undefined when the name is absent, so no extra args.includes() scan is needed.
 const windowArg = flag(args, '--baseline', USAGE);
 const sessionId = flag(args, '--timeline', USAGE);
+const day = flag(args, '--day', USAGE);
 const projectsDir = flag(args, '--projects', USAGE) ?? DEFAULT_PROJECTS;
-const task = args.find((a, i) => !a.startsWith('--') && !['--baseline', '--projects', '--timeline'].includes(args[i - 1]));
+const task = args.find((a, i) => !a.startsWith('--') && !['--baseline', '--projects', '--timeline', '--day'].includes(args[i - 1]));
 
-if ([windowArg, sessionId, task].filter(Boolean).length !== 1) usage(USAGE);
+if ([windowArg, sessionId, day, task].filter(Boolean).length !== 1) usage(USAGE);
+if (day && !validDay(day)) usage(USAGE);
 
 // Validated before any scanning so a bad window never leaves partial stdout behind it.
 let from, to;
@@ -62,7 +68,38 @@ function printTimeline(turns) {
   }
 }
 
+// A day's work spans every configured repo's checkout and worktrees, and Claude Code keeps one transcripts folder per checkout path.
+function dayProjectDirs() {
+  if (args.includes('--projects')) return [projectsDir];
+  const prefixes = Object.keys(readJson(path.join(root, 'config', 'repos.json'))).map((repo) => encodeProject(path.join(path.dirname(root), repo)));
+  return readdirSync(PROJECTS_ROOT).filter((name) => prefixes.some((p) => name === p || name.startsWith(`${p}-`))).map((name) => path.join(PROJECTS_ROOT, name));
+}
+
+function printDay() {
+  const dirs = dayProjectDirs();
+  const { byRole, byType, units } = dayReport(mergeScans(dirs.map(scanProjects)), day);
+  const total = tokenTotal(byType);
+  if (!total) {
+    console.error(`no tokens recorded on ${day} in ${dirs.length} project folder(s)`);
+    process.exit(1);
+  }
+  console.log(`day ${day} (UTC)  total=${total}  project folders=${dirs.length}`);
+  console.log(`by type  ${fmt(byType)}`);
+  console.log(`  excluding cache reads  ${total - byType.cacheRead}`);
+  console.log('by role');
+  for (const [role, t] of Object.entries(byRole)) console.log(`  ${role}  total=${tokenTotal(t)} ${fmt(t)}`);
+  console.log(`accepted units (last subagent transcript ends this day): ${units.length}`);
+  for (const { unit, totals } of units) console.log(`  ${unit}  total=${tokenTotal(totals)} ${fmt(totals)}`);
+  if (units.length) console.log(`tokens per accepted unit (day total / units)  ${Math.round(total / units.length)}`);
+  console.log('role detection');
+  for (const rule of ROLE_RULES) console.log(`  ${rule}`);
+}
+
 try {
+  if (day) {
+    printDay();
+    process.exit(0);
+  }
   if (sessionId) {
     printTimeline(sessionTimeline(projectsDir, sessionId));
     process.exit(0);
