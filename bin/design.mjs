@@ -143,7 +143,8 @@ async function fidelity(taskFile, state) {
   const diffDir = path.join(FIDELITY_DIR, fields.id);
   mkdirSync(diffDir, { recursive: true });
   writeFileSync(path.join(diffDir, `${state}.diff.png`), pixel.diffPng);
-  const { failures, deviated } = applyDeviations(messages, deviationsFor(fields.deviations, state), loadBoard(resolveApp().boardPath));
+  const app = resolveApp();
+  const { failures, deviated } = applyDeviations(messages, deviationsFor(fields.deviations, state), loadBoard(app.boardPath), app.approvedBy);
   console.log(`fidelity ${state}: ${failures.length ? 'FAIL' : 'PASS'} (${messages.length} messages, ${deviated.length} deviated, pixel ${(pixel.ratio * 100).toFixed(2)}%)`);
   for (const m of deviated) console.log(`deviated ${m}`);
   for (const f of failures) console.log(f);

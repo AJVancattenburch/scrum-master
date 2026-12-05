@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { resolveApp } from '../lib/app.mjs';
 import { applyDeviations, deviationsFor, parseDeviation } from '../lib/deviations.mjs';
 
 const board = { cleanup: [{ id: 'C1', status: 'open' }, { id: 'C2', status: 'resolved' }] };
@@ -23,10 +24,13 @@ test('invalid deviations fail: cleanup not open, visual without approval, stale'
   const notOpen = applyDeviations([MSG], deviationsFor([dev(MSG).replace('C1', 'C2')], 'modal.notes'), board).failures;
   assert.ok(notOpen.some((f) => /C2 is not an open cleanup item/.test(f)));
   const visual = `modal.notes | visual | ${MSG} | C1 | blocker`;
-  assert.ok(applyDeviations([MSG], deviationsFor([visual], 'modal.notes'), board).failures.some((f) => /visual deviation needs approvedBy/.test(f)));
-  assert.deepEqual(applyDeviations([MSG], deviationsFor([`${visual} | approvedBy: camp AJV-031`], 'modal.notes'), board).failures, []);
-  assert.deepEqual(applyDeviations([MSG], deviationsFor([`${visual} | approvedBy: Brookie (PM), relayed by user, 2026-11-28`], 'modal.notes'), board).failures, []);
-  assert.ok(applyDeviations([MSG], deviationsFor([`${visual} | approvedBy: me`], 'modal.notes'), board).failures.some((f) => /approvedBy/.test(f)));
+  const { approvedBy } = resolveApp('web-insight');
+  const visualFailures = (line, pattern) => applyDeviations([MSG], deviationsFor([line], 'modal.notes'), board, pattern).failures;
+  assert.ok(visualFailures(visual, approvedBy).some((f) => /visual deviation needs approvedBy/.test(f)));
+  assert.deepEqual(visualFailures(`${visual} | approvedBy: camp AJV-031`, approvedBy), []);
+  assert.deepEqual(visualFailures(`${visual} | approvedBy: Brookie (PM), relayed by user, 2026-11-28`, approvedBy), []);
+  assert.ok(visualFailures(`${visual} | approvedBy: me`, approvedBy).some((f) => /approvedBy/.test(f)));
+  assert.deepEqual(visualFailures(`${visual} | approvedBy: camp AJV-12`, undefined), [`invalid deviation (app.json has no "approvedBy", so no visual deviation can be approved): ${visual} | approvedBy: camp AJV-12`]);
   assert.ok(applyDeviations([], deviationsFor([dev(MSG)], 'modal.notes'), board).failures.some((f) => /stale deviation/.test(f)));
 });
 

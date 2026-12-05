@@ -123,3 +123,14 @@ test('an app repo enum replaces the legacy one for add and set; without one the 
   assert.throws(() => updateItem(board, 'T1', { repo: 'gateway' }, repos), /repo must be one of web\|api\|both/);
   assert.equal(addItem(board, 'tasks', { title: 'y', repo: 'gateway' }).repo, 'gateway');
 });
+
+test('an app idPrefix prefixes task ids only, and prefixed ids are found by set and move', () => {
+  const board = emptyBoard();
+  assert.equal(addItem(board, 'tasks', { title: 'a' }, undefined, 'DEMO-').id, 'DEMO-T1');
+  assert.equal(addItem(board, 'tasks', { title: 'b' }, undefined, 'DEMO-').id, 'DEMO-T2');
+  assert.equal(addItem(board, 'dataNeeds', { task: 'DEMO-T1', field: 'f' }, undefined, 'DEMO-').id, 'D1');
+  assert.equal(updateItem(board, 'DEMO-T1', { stage: 'build' }).stage, 'build');
+  moveTask(board, 'DEMO-T2', 0);
+  assert.deepEqual(board.tasks.map((task) => task.id), ['DEMO-T2', 'DEMO-T1']);
+  assert.throws(() => updateItem(board, 'DEMO-T9', { stage: 'build' }), /unknown id "DEMO-T9"/);
+});

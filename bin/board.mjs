@@ -32,7 +32,7 @@ async function mutate(app, change) {
 }
 
 const commands = {
-  add: async (app, list, ...pairs) => console.log((await mutate(app, (board) => addItem(board, list, parsePairs(pairs), app.repos))).id),
+  add: async (app, list, ...pairs) => console.log((await mutate(app, (board) => addItem(board, list, parsePairs(pairs), app.repos, app.idPrefix))).id),
   set: (app, id, ...pairs) => mutate(app, (board) => updateItem(board, id, parsePairs(pairs), app.repos)),
   move: (app, id, index) => mutate(app, (board) => moveTask(board, id, Number(index))),
   list: (app, ...args) => {

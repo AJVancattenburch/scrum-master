@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { isPortFree, withApp } from '../lib/app-server.mjs';
+import { findFreePort, isPortFree, withApp } from '../lib/app-server.mjs';
 import { gateSteps } from '../lib/gate.mjs';
 import { tempDir } from './helpers/temp-dir.mjs';
 
@@ -79,4 +79,10 @@ test('withApp fails with the server output tail when the app exits before answer
     withApp({ profile, worktree: dir, logFile, timeoutMs: 10_000 }, () => assert.fail('run must not be called')),
     /app exited \(1\) before answering http:\/\/localhost:\d+\/; last server output .*\nvite: port in use/,
   );
+});
+
+test('findFreePort starts at the app\'s first port and skips its reserved ones', async () => {
+  const first = 47190;
+  const port = await findFreePort({ first, reserved: [first, first + 1] });
+  assert.ok(port >= first + 2, `got ${port}`);
 });
