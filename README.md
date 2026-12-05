@@ -81,9 +81,13 @@ Token cost per task, from this project's Claude Code transcripts (deduped by req
 ```sh
 node bin/token-report.mjs <task-id>
 node bin/token-report.mjs --baseline 2026-11-17..2026-11-25
+node bin/token-report.mjs --timeline <session-id> [--projects <dir>]
+node bin/token-report.mjs --day 2026-12-03 [--projects <dir>]
 ```
 
 The baseline prints the per-unit median of input, cache-write, cache-read and output tokens over units whose last subagent transcript ends in the window, plus `turns <role> n p95 max` used to size agents' `maxTurns`.
+
+`--timeline` splits each main-session turn's wall time (prompt to last assistant message or stop hook) into model, tool, hook (recorded hook durations), retry (requests ending in an API error or superseded with no reply, plus the wait after an error) and gap (silence over 5s with nothing in flight), shows prompts left queued, lists each Agent call's subagent split, and names the dominant cause of the five slowest turns. It prints timings, counts and tool names only. `--day` charges each response to its UTC day and splits that day's tokens by role and type across every configured repo's transcript folders (or only `--projects`), lists units accepted that day (last subagent transcript ends that day) and prints tokens per accepted unit and how each role is detected. An unknown session or a day with no tokens exits 1.
 
 Brief a helper from a task file (front matter `id`, `repo`, `worktree`, `lane`; optional indented `- item` lists `states` and `deviations`, plus `parent`, `gatedSha` and `noAcceptance`). A developer or tester brief needs a `## Acceptance` body section, a checklist of user-visible behaviors that the helper proves against the running app and reports PASS/FAIL per item, or `noAcceptance: <reason>`; without either it exits 2. A unit does not inherit its parent's. Both briefs open with the patient-data rules for live checks. It prints `MODEL: <model>` then the brief:
 
