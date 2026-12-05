@@ -4,5 +4,8 @@
     "gateway": "monitiv-gateway",
     "scrum-master": "scrum-master"
   },
-  "design": "artifacts/monitiv"
+  "design": "artifacts/monitiv",
+  "ports": { "first": 5190, "reserved": [5174, 8080] },
+  "approvedBy": "camp [A-Z]+-\\d+|Brookie \\(PM\\), relayed by user, \\d{4}-\\d{2}-\\d{2}",
+  "idPrefix": ""
 }
