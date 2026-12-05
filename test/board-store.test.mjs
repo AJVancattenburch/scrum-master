@@ -114,3 +114,12 @@ test('saveBoard writes atomically and round-trips', async () => {
   assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), board);
   assert.deepEqual(readdirSync(dir), ['board.json']);
 });
+
+test('an app repo enum replaces the legacy one for add and set; without one the legacy enum applies', () => {
+  const board = emptyBoard();
+  const repos = ['web', 'api', 'both'];
+  assert.equal(addItem(board, 'tasks', { title: 'x', repo: 'web' }, repos).repo, 'web');
+  assert.throws(() => addItem(board, 'tasks', { title: 'x', repo: 'frontend' }, repos), /repo must be one of web\|api\|both/);
+  assert.throws(() => updateItem(board, 'T1', { repo: 'gateway' }, repos), /repo must be one of web\|api\|both/);
+  assert.equal(addItem(board, 'tasks', { title: 'y', repo: 'gateway' }).repo, 'gateway');
+});

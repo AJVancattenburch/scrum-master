@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { withAppDesign } from '../lib/app.mjs';
 import { gateSteps, parseGateArgs, runCommand, runGate, summarize } from '../lib/gate.mjs';
 import { loadProfiles } from '../lib/repo-profile.mjs';
 
@@ -172,4 +173,14 @@ test('gateSteps fills {{baseRef}} in gate commands from the profile base branch'
   const gates = [{ name: 'echo', cmd: [process.execPath, '-e', 'console.log(process.argv[1])', 'rev={{baseRef}}'] }];
   const [, echo] = gateSteps({ worktree: tmpdir(), profile: { name: 'x', baseBranch: 'dev', gates }, taskFile: null, designScript: 'p' });
   assert.equal(echo.run().output.trim(), 'rev=origin/dev');
+});
+
+test('gateSteps still adds fidelity steps for a profile whose design dir comes from an app', (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'gate-app-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const taskFile = path.join(dir, 't.md');
+  writeFileSync(taskFile, '---\nid: T9\nrepo: monitiv-frontend\nworktree: /wt\nlane: S\nstates:\n  - modal.a\n---\nx\n');
+  const fe = withAppDesign({ ...profiles['monitiv-frontend'], name: 'monitiv-frontend', gates: [] }, { stateDir: dir, design: 'artifacts/monitiv' });
+  assert.equal(fe.design, path.join(dir, 'artifacts', 'monitiv'));
+  assert.deepEqual(gateSteps({ worktree: '/wt', profile: fe, taskFile, designScript: '/d.mjs' }).map((s) => s.name), ['diff-audit', 'fidelity:modal.a']);
 });

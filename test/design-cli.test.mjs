@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -281,4 +281,18 @@ test('diff without --prev exits 2', (t) => {
   const { code, stderr } = runCli(['diff', '--design', curDir]);
   assert.equal(code, 2, stderr);
   assert.match(stderr, /usage: design\.mjs unpack <bundle>/);
+});
+
+test('without --design the design dir follows the app: legacy root until migrated, then apps/<app>/', async (t) => {
+  const root = tempDir(t, 'design-app-');
+  const appDir = path.join(root, 'apps', 'web-insight');
+  mkdirSync(appDir, { recursive: true });
+  writeFileSync(path.join(appDir, 'app.json'), JSON.stringify({ repos: { frontend: 'monitiv-frontend' }, design: 'artifacts/monitiv' }));
+  const legacy = await runCliAsync(BIN, ['capture', '--only', 'x'], { SCRUM_MASTER_ROOT: root });
+  assert.equal(legacy.code, 1);
+  assert.ok(legacy.stderr.includes(`no version.json in ${path.join(root, 'artifacts', 'monitiv')}:`), legacy.stderr);
+  writeFileSync(path.join(appDir, 'board.json'), '{}');
+  const migrated = await runCliAsync(BIN, ['capture', '--only', 'x'], { SCRUM_MASTER_ROOT: root });
+  assert.equal(migrated.code, 1);
+  assert.ok(migrated.stderr.includes(`no version.json in ${path.join(appDir, 'artifacts', 'monitiv')}:`), migrated.stderr);
 });
