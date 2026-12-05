@@ -3,7 +3,8 @@ import { readdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { baseline, dayReport, dominant, inRange, mergeScans, ROLE_RULES, scanProjects, sessionTimeline, sessionsByDay, sumBreakdowns, taskReport, tokenTotal } from '../lib/token-usage.mjs';
+import { baseline, dayReport, inRange, mergeScans, ROLE_RULES, scanProjects, sessionsByDay, taskReport, tokenTotal } from '../lib/token-usage.mjs';
+import { dominant, sessionTimeline, sumBreakdowns } from '../lib/token-timeline.mjs';
 import { readJson } from '../lib/read-json.mjs';
 import { flag, printError, usage } from '../lib/cli.mjs';
 

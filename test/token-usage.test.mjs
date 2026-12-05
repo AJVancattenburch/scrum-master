@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { attribute, baseline, dayReport, dominant, median, mergeScans, parseTranscript, percentile, scanProjects, sessionTimeline, sessionsByDay, taskReport } from '../lib/token-usage.mjs';
+import { attribute, baseline, dayReport, median, mergeScans, parseTranscript, percentile, scanProjects, sessionsByDay, taskReport } from '../lib/token-usage.mjs';
+import { dominant, sessionTimeline } from '../lib/token-timeline.mjs';
 import { runCli as runCliHelper } from './helpers/run-cli.mjs';
 import { tempDir } from './helpers/temp-dir.mjs';
 
