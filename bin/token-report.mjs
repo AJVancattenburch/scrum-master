@@ -2,16 +2,20 @@
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { baseline, inRange, scanProjects, sessionsByDay, taskReport } from '../lib/token-usage.mjs';
+import { baseline, dominant, inRange, scanProjects, sessionTimeline, sessionsByDay, sumBreakdowns, taskReport } from '../lib/token-usage.mjs';
 import { flag, printError, usage } from '../lib/cli.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const USAGE = 'usage: token-report.mjs <task-id> [--projects <dir>]\n       token-report.mjs --baseline <yyyy-mm-dd>..<yyyy-mm-dd> [--projects <dir>]';
+const USAGE = 'usage: token-report.mjs <task-id> [--projects <dir>]\n       token-report.mjs --baseline <yyyy-mm-dd>..<yyyy-mm-dd> [--projects <dir>]\n       token-report.mjs --timeline <session-id> [--projects <dir>]';
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 // Claude Code names a project's transcript folder after its absolute path, with each non-alphanumeric character turned into "-".
 const DEFAULT_PROJECTS = path.join(os.homedir(), '.claude', 'projects', root.replace(/[^A-Za-z0-9]/g, '-'));
 const args = process.argv.slice(2);
 const fmt = (t) => Object.entries(t).map(([k, v]) => `${k}=${v}`).join(' ');
+const SLOWEST = 5;
+const TIMED = ['wall', 'model', 'tool', 'hook', 'retry', 'gap', 'other'];
+const sec = (msValue) => `${(msValue / 1000).toFixed(1)}s`;
+const timings = (b) => TIMED.map((k) => `${k}=${sec(b[k])}`).join(' ');
 
 // Date.UTC silently normalizes an out-of-range day (e.g. 2026-13-45 rolls forward), so the
 // day count is checked by hand instead of trusting a round trip through the Date constructor.
@@ -24,10 +28,11 @@ function validDay(s) {
 
 // flag() already returns undefined when the name is absent, so no extra args.includes() scan is needed.
 const windowArg = flag(args, '--baseline', USAGE);
+const sessionId = flag(args, '--timeline', USAGE);
 const projectsDir = flag(args, '--projects', USAGE) ?? DEFAULT_PROJECTS;
-const task = args.find((a, i) => !a.startsWith('--') && !['--baseline', '--projects'].includes(args[i - 1]));
+const task = args.find((a, i) => !a.startsWith('--') && !['--baseline', '--projects', '--timeline'].includes(args[i - 1]));
 
-if ((windowArg && task) || (!windowArg && !task)) usage(USAGE);
+if ([windowArg, sessionId, task].filter(Boolean).length !== 1) usage(USAGE);
 
 // Validated before any scanning so a bad window never leaves partial stdout behind it.
 let from, to;
@@ -36,7 +41,32 @@ if (windowArg) {
   if (!validDay(from) || !validDay(to) || from > to) usage(USAGE);
 }
 
+function printTimeline(turns) {
+  console.log(`timeline ${sessionId}  turns=${turns.length}  ${timings(sumBreakdowns(turns))}`);
+  console.log('  gap = silence >5s with nothing in flight; retry = requests ending in an API error or superseded with no reply, plus the wait after an error');
+  for (const [i, t] of turns.entries()) {
+    const slowest = t.slowestTool ? ` slowest-tool=${t.slowestTool.name}:${sec(t.slowestTool.ms)}` : '';
+    const errors = t.errors.length ? ` api-errors=${t.errors.join(',')}` : '';
+    const queued = t.queuedWait ? ` queued=${sec(t.queuedWait)}` : '';
+    console.log(`#${i + 1} ${t.start} ${t.origin}  ${timings(t)}  requests=${t.requests} tools=${t.tools}${errors}${queued}${slowest}`);
+    for (const a of t.agents) {
+      const split = a.wall === undefined ? '' : `  ${timings(a)} requests=${a.requests}${a.errors.length ? ` api-errors=${a.errors.join(',')}` : ''}`;
+      console.log(`    Agent ${a.type} ${a.agentId}${a.background ? ' (background)' : ''}${split}`);
+    }
+  }
+  console.log(`slowest ${SLOWEST} turns`);
+  const ranked = [...turns.entries()].sort(([, a], [, b]) => b.wall - a.wall).slice(0, SLOWEST);
+  for (const [i, t] of ranked) {
+    const cause = dominant(t);
+    console.log(`  #${i + 1} wall=${sec(t.wall)} dominant=${cause} ${sec(t[cause])} (${Math.round((100 * t[cause]) / (t.wall || 1))}%)${t.slowestTool ? ` slowest-tool=${t.slowestTool.name}:${sec(t.slowestTool.ms)}` : ''}`);
+  }
+}
+
 try {
+  if (sessionId) {
+    printTimeline(sessionTimeline(projectsDir, sessionId));
+    process.exit(0);
+  }
   const scan = scanProjects(projectsDir);
   // Most skipped lines are a normal entry kind (usage lines with no requestId), not broken JSON,
   // so naming both counts separately avoids implying corruption that isn't there.
