@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { resolveApp, withAppDesign } from '../lib/app.mjs';
 import { assertBriefFits, assertShellLiteral, briefVars, MAX_BRIEF_LINES, modelFor, parseTask, renderTemplate, ROLES } from '../lib/brief.mjs';
 import { primaryCheckoutRoot } from '../lib/git.mjs';
 import { loadProfiles } from '../lib/repo-profile.mjs';
@@ -352,4 +353,21 @@ test('CLI exits 2 for a developer task with no acceptance and prints the list or
   const waived = runCli(['developer', writeTaskFile(t, taskText('monitiv-gateway', 'noAcceptance: refactor only\n', repo, '## Goal\nDo it.\n'))]);
   assert.equal(waived.code, 0);
   assert.match(waived.stdout, /noAcceptance: refactor only/);
+});
+
+test('designStates reads a migrated app\'s design dir when the profile is layered with withAppDesign', (t) => {
+  const root = tempDir(t, 'brief-app-');
+  const appDir = path.join(root, 'apps', 'web-insight');
+  mkdirSync(appDir, { recursive: true });
+  writeFileSync(path.join(appDir, 'app.json'), JSON.stringify({ repos: { frontend: 'monitiv-frontend' }, design: 'artifacts/monitiv' }));
+  writeFileSync(path.join(appDir, 'board.json'), '{}');
+  const design = path.join(appDir, 'artifacts', 'monitiv');
+  mkdirSync(path.join(design, 'states', 'v1'), { recursive: true });
+  writeFileSync(path.join(design, 'version.json'), JSON.stringify({ version: 'v1' }));
+  writeFileSync(path.join(design, 'states', 'v1', 'modal.notes@1440x900.json'), JSON.stringify({ dump: { root: { box: { x: 0, y: 0, width: 200, height: 120 } }, elements: [] }, hovers: [] }));
+  const app = resolveApp(undefined, { configRoot: root, stateRoot: root });
+  const profile = withAppDesign({ ...profiles['monitiv-frontend'], name: 'monitiv-frontend' }, app);
+  const task = parseTask(taskText('monitiv-frontend', 'states:\n  - modal.notes\n'));
+  const vars = briefVars({ role: 'developer', task, profile, standards: '', standardsPath: '/s', root: ROOT, stateRoot: root, taskFile: '/t.md' });
+  assert.ok(vars.designStates.includes(path.join(design, 'states', 'v1', 'modal.notes@1440x900.json')));
 });

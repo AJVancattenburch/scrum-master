@@ -1,0 +1,8 @@
+{
+  "repos": {
+    "frontend": "monitiv-frontend",
+    "gateway": "monitiv-gateway",
+    "scrum-master": "scrum-master"
+  },
+  "design": "artifacts/monitiv"
+}

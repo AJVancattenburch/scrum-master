@@ -2,7 +2,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
-import { BOARD_PATH, loadBoard } from '../lib/board-store.mjs';
+import { resolveApp, withAppDesign } from '../lib/app.mjs';
+import { loadBoard } from '../lib/board-store.mjs';
 import { inputError, parseTask } from '../lib/brief.mjs';
 import { applyDeviations, deviationsFor } from '../lib/deviations.mjs';
 import { captureAll, checkCoverage, compareState, diffVersions, GATE_VIEWPORT, loadInventory, readVersion, specPath } from '../lib/design-capture.mjs';
@@ -27,7 +28,7 @@ function designProfile() {
   const profiles = Object.values(loadProfiles()).filter((p) => p.design);
   if (profiles.length !== 1) throw new Error(`expected exactly one repo profile with a "design" key in config/repos.json, found ${profiles.length}`);
   const [profile] = profiles;
-  return { dir: path.resolve(root, profile.design), appUrl: flag(args, '--app-url', USAGE) ?? profile.appUrl };
+  return { dir: withAppDesign(profile, resolveApp()).design, appUrl: flag(args, '--app-url', USAGE) ?? profile.appUrl };
 }
 
 function uncoveredLine(unit, details) {
@@ -142,7 +143,7 @@ async function fidelity(taskFile, state) {
   const diffDir = path.join(FIDELITY_DIR, fields.id);
   mkdirSync(diffDir, { recursive: true });
   writeFileSync(path.join(diffDir, `${state}.diff.png`), pixel.diffPng);
-  const { failures, deviated } = applyDeviations(messages, deviationsFor(fields.deviations, state), loadBoard(BOARD_PATH));
+  const { failures, deviated } = applyDeviations(messages, deviationsFor(fields.deviations, state), loadBoard(resolveApp().boardPath));
   console.log(`fidelity ${state}: ${failures.length ? 'FAIL' : 'PASS'} (${messages.length} messages, ${deviated.length} deviated, pixel ${(pixel.ratio * 100).toFixed(2)}%)`);
   for (const m of deviated) console.log(`deviated ${m}`);
   for (const f of failures) console.log(f);

@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tempDir } from './helpers/temp-dir.mjs';
 
 const cli = fileURLToPath(new URL('../bin/board.mjs', import.meta.url));
 const FIX = fileURLToPath(new URL('./fixtures/audit/', import.meta.url));
@@ -63,4 +64,52 @@ test('data-audit: --snowflake is a usage error, a bad gateway path fails without
   assert.equal(r2.status, 1);
   assert.match(r2.stderr, /cannot read OpenAPI spec/);
   assert.equal(existsSync(ticketOut), false);
+});
+
+const WEB_INSIGHT = { repos: { frontend: 'monitiv-frontend', gateway: 'monitiv-gateway', 'scrum-master': 'scrum-master' }, design: 'artifacts/monitiv' };
+
+// SCRUM_MASTER_ROOT points app discovery and state at a temp tree; BOARD_PATH is dropped so the
+// resolver picks the board file.
+function appTree(t, apps) {
+  const root = tempDir(t, 'board-apps-');
+  for (const [name, config] of Object.entries(apps)) {
+    mkdirSync(path.join(root, 'apps', name), { recursive: true });
+    writeFileSync(path.join(root, 'apps', name, 'app.json'), JSON.stringify(config));
+  }
+  const { BOARD_PATH: _ignored, ...env } = process.env;
+  const runIn = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', env: { ...env, SCRUM_MASTER_ROOT: root, AUDIT_DIR: root } });
+  return { root, runIn };
+}
+
+test('an unmigrated app reads and writes the legacy root board, with or without --app', (t) => {
+  const { root, runIn } = appTree(t, { 'web-insight': WEB_INSIGHT });
+  assert.equal(runIn('add', 'tasks', 'title=a').stdout.trim(), 'T1');
+  assert.equal(runIn('add', 'tasks', 'title=b', '--app', 'web-insight').stdout.trim(), 'T2');
+  assert.equal(runIn('list', '--open', '--app', 'web-insight').stdout, 'T1 [capture] a\nT2 [capture] b\n');
+  assert.equal(JSON.parse(readFileSync(path.join(root, 'board.json'), 'utf8')).tasks.length, 2);
+  assert.equal(existsSync(path.join(root, 'apps', 'web-insight', 'board.json')), false);
+});
+
+test('a migrated app reads and writes apps/<app>/board.json and leaves the root board alone', (t) => {
+  const { root, runIn } = appTree(t, { 'web-insight': WEB_INSIGHT });
+  const appBoard = path.join(root, 'apps', 'web-insight', 'board.json');
+  writeFileSync(appBoard, '{}');
+  assert.equal(runIn('add', 'tasks', 'title=a', 'repo=gateway').stdout.trim(), 'T1');
+  assert.equal(runIn('set', 'T1', 'stage=build', '--app', 'web-insight').status, 0);
+  assert.equal(runIn('list', '--open').stdout, 'T1 [build] a\n');
+  assert.equal(JSON.parse(readFileSync(appBoard, 'utf8')).tasks[0].repo, 'gateway');
+  assert.equal(existsSync(path.join(root, 'board.json')), false);
+});
+
+test('--app is required with several apps, an unknown repo names the app enum, and neither writes a board', (t) => {
+  const { root, runIn } = appTree(t, { 'web-insight': WEB_INSIGHT, solo: { repos: { web: 'monitiv-frontend' } } });
+  const ambiguous = runIn('list');
+  assert.equal(ambiguous.status, 1);
+  assert.match(ambiguous.stderr, /several apps \(solo, web-insight\); pass --app <name>/);
+  const bad = runIn('add', 'tasks', 'title=x', 'repo=nope', '--app', 'web-insight');
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /repo must be one of frontend\|gateway\|scrum-master\|both/);
+  assert.match(runIn('add', 'tasks', 'title=x', 'repo=frontend', '--app', 'solo').stderr, /repo must be one of web$/m);
+  assert.equal(runIn('list', '--app').status, 2);
+  assert.equal(existsSync(path.join(root, 'board.json')), false);
 });
