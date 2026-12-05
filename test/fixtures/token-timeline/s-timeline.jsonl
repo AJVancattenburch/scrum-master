@@ -1,0 +1,14 @@
+{"type":"user","timestamp":"2026-12-03T10:00:00.000Z","message":{"role":"user","content":"start"},"origin":{"kind":"human"}}
+{"type":"api-request","timestamp":"2026-12-03T10:00:00.500Z","id":"r1"}
+{"type":"assistant","timestamp":"2026-12-03T10:00:05.000Z","requestRef":"r1","requestId":"q-r1","message":{"role":"assistant","content":[{"type":"tool_use","id":"a1","name":"Agent","input":{}}],"usage":{"input_tokens":1,"cache_creation_input_tokens":10,"cache_read_input_tokens":100,"output_tokens":5}}}
+{"type":"attachment","timestamp":"2026-12-03T10:00:05.200Z","attachment":{"type":"hook_success","hookEvent":"PreToolUse","toolUseID":"a1","durationMs":300}}
+{"type":"user","timestamp":"2026-12-03T10:00:06.000Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"a1"}]},"toolUseResult":{"agentId":"x1","isAsync":true,"status":"async_launched"}}
+{"type":"api-request","timestamp":"2026-12-03T10:00:06.100Z","id":"r2"}
+{"type":"assistant","timestamp":"2026-12-03T10:00:09.000Z","requestRef":"r2","requestId":"q-r2","message":{"role":"assistant","content":[{"type":"text","text":"done"}],"usage":{"input_tokens":1,"cache_creation_input_tokens":10,"cache_read_input_tokens":100,"output_tokens":5}}}
+{"type":"system","subtype":"stop_hook_summary","timestamp":"2026-12-03T10:00:09.200Z","hookInfos":[{"durationMs":200}]}
+{"type":"user","timestamp":"2026-12-03T10:01:01.000Z","message":{"role":"user","content":"note"},"origin":{"kind":"task-notification"}}
+{"type":"api-request","timestamp":"2026-12-03T10:01:01.200Z","id":"r3"}
+{"type":"assistant","timestamp":"2026-12-03T10:01:01.500Z","isApiErrorMessage":true,"apiErrorStatus":402,"message":{"role":"assistant","content":[{"type":"text","text":"API Error"}]}}
+{"type":"api-request","timestamp":"2026-12-03T10:01:13.500Z","id":"r4"}
+{"type":"api-request","timestamp":"2026-12-03T10:01:14.000Z","id":"r5"}
+{"type":"assistant","timestamp":"2026-12-03T10:01:20.000Z","requestRef":"r5","requestId":"q-r5","message":{"role":"assistant","content":[{"type":"text","text":"ok"}],"usage":{"input_tokens":1,"cache_creation_input_tokens":10,"cache_read_input_tokens":100,"output_tokens":5}}}

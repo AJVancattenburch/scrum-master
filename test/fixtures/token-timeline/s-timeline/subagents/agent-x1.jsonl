@@ -1,0 +1,6 @@
+{"type":"user","timestamp":"2026-12-03T10:00:06.000Z","message":{"role":"user","content":"explore"}}
+{"type":"api-request","timestamp":"2026-12-03T10:00:06.500Z","id":"q1"}
+{"type":"assistant","timestamp":"2026-12-03T10:00:08.000Z","requestRef":"q1","requestId":"q-q1","message":{"role":"assistant","content":[{"type":"tool_use","id":"b1","name":"Bash","input":{"command":"ls"}}],"usage":{"input_tokens":1,"cache_creation_input_tokens":10,"cache_read_input_tokens":100,"output_tokens":5}}}
+{"type":"user","timestamp":"2026-12-03T10:00:18.000Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"b1"}]}}
+{"type":"api-request","timestamp":"2026-12-03T10:00:18.100Z","id":"q2"}
+{"type":"assistant","timestamp":"2026-12-03T10:00:20.000Z","requestRef":"q2","requestId":"q-q2","message":{"role":"assistant","content":[{"type":"text","text":"found"}],"usage":{"input_tokens":1,"cache_creation_input_tokens":10,"cache_read_input_tokens":100,"output_tokens":5}}}
