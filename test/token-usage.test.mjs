@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { attribute, baseline, median, parseTranscript, percentile, scanProjects, sessionsByDay, taskReport } from '../lib/token-usage.mjs';
+import { attribute, baseline, dayReport, dominant, median, mergeScans, parseTranscript, percentile, scanProjects, sessionTimeline, sessionsByDay, taskReport } from '../lib/token-usage.mjs';
 import { runCli as runCliHelper } from './helpers/run-cli.mjs';
 import { tempDir } from './helpers/temp-dir.mjs';
 
@@ -248,4 +248,83 @@ test('CLI prints the cause when the projects folder is missing', () => {
   assert.equal(code, 1);
   assert.match(stderr, /no transcripts folder/);
   assert.match(stderr, /cause:/);
+});
+
+const FIXTURES = fileURLToPath(new URL('./fixtures/', import.meta.url));
+const TIMELINE = path.join(FIXTURES, 'token-timeline');
+const DAY = path.join(FIXTURES, 'token-day', '-x-scrum-master');
+const pick = (t, keys) => Object.fromEntries(keys.map((k) => [k, t[k]]));
+const SPLIT = ['wall', 'model', 'tool', 'hook', 'retry', 'gap', 'other'];
+const day = (input, cacheWrite, cacheRead, output, turns) => ({ input, cacheWrite, cacheRead, output, turns });
+
+test('sessionTimeline splits a turn into model, tool and hook time, carving recorded hook durations out', () => {
+  const [first] = sessionTimeline(TIMELINE, 's-timeline');
+  assert.equal(first.origin, 'human');
+  assert.deepEqual(pick(first, SPLIT), { wall: 9200, model: 7400, tool: 700, hook: 500, retry: 0, gap: 0, other: 600 });
+  assert.deepEqual(first.slowestTool, { name: 'Agent', ms: 1000 });
+});
+
+test('sessionTimeline charges a 402, the wait after it and a superseded request to retry', () => {
+  const second = sessionTimeline(TIMELINE, 's-timeline')[1];
+  assert.equal(second.origin, 'task-notification');
+  assert.deepEqual(pick(second, SPLIT), { wall: 19000, model: 6000, tool: 0, hook: 0, retry: 12800, gap: 0, other: 200 });
+  assert.deepEqual(second.errors, [402]);
+  assert.equal(dominant(second), 'retry');
+});
+
+test('sessionTimeline reports each Agent call with its subagent transcript split', () => {
+  const [agent] = sessionTimeline(TIMELINE, 's-timeline')[0].agents;
+  assert.equal(agent.type, 'Explore');
+  assert.equal(agent.background, true);
+  assert.deepEqual(pick(agent, SPLIT), { wall: 14000, model: 3400, tool: 10000, hook: 0, retry: 0, gap: 0, other: 600 });
+});
+
+test('sessionTimeline names an unknown session', () => {
+  assert.throws(() => sessionTimeline(TIMELINE, 'nope'), /no session nope in/);
+});
+
+test('dayReport splits one day by role and type and lists units accepted that day', () => {
+  const r = dayReport(mergeScans([scanProjects(DAY)]), '2026-12-03');
+  assert.deepEqual(r.byRole, {
+    'board owner': day(1, 2, 3, 4, 1),
+    developer: day(1, 1, 1, 1, 1),
+    orchestrator: day(10, 20, 30, 40, 1),
+    'research/explore': day(3, 3, 3, 3, 1),
+    tester: day(2, 2, 2, 2, 1),
+  });
+  assert.deepEqual(r.byType, day(17, 28, 39, 50, 5));
+  assert.deepEqual(r.units, [{ unit: 'T5-U1', totals: day(3, 3, 3, 3, 2) }]);
+});
+
+test('CLI prints a timeline with the slowest turns and their dominant cause', () => {
+  const { code, stdout } = runCli(['--timeline', 's-timeline', '--projects', TIMELINE]);
+  assert.equal(code, 0);
+  assert.match(stdout, /#2 2026-12-03T10:01:01.000Z task-notification {2}wall=19\.0s model=6\.0s .*retry=12\.8s .*api-errors=402/);
+  assert.match(stdout, /Agent Explore x1 \(background\) {2}wall=14\.0s/);
+  assert.match(stdout, /slowest 5 turns\n {2}#2 wall=19\.0s dominant=retry 12\.8s \(67%\)/);
+});
+
+test('CLI exits 1 naming an unknown timeline session', () => {
+  const { code, stdout, stderr } = runCli(['--timeline', 'nope', '--projects', TIMELINE]);
+  assert.equal(code, 1);
+  assert.equal(stdout, '');
+  assert.match(stderr, /no session nope in/);
+});
+
+test('CLI prints the day split, tokens per accepted unit and the role rules', () => {
+  const { code, stdout } = runCli(['--day', '2026-12-03', '--projects', DAY]);
+  assert.equal(code, 0);
+  assert.match(stdout, /day 2026-12-03 \(UTC\) {2}total=134/);
+  assert.match(stdout, /by type {2}input=17 cacheWrite=28 cacheRead=39 output=50/);
+  assert.match(stdout, /board owner {2}total=10 /);
+  assert.match(stdout, /T5-U1 {2}total=12 /);
+  assert.match(stdout, /tokens per accepted unit \(day total \/ units\) {2}134/);
+  assert.match(stdout, /role detection\n {2}board owner: /);
+});
+
+test('CLI exits 1 for a day with no tokens and 2 for an invalid day', () => {
+  const empty = runCli(['--day', '2026-11-01', '--projects', DAY]);
+  assert.equal(empty.code, 1);
+  assert.match(empty.stderr, /no tokens recorded on 2026-11-01/);
+  assert.equal(runCli(['--day', '2026-02-30', '--projects', DAY]).code, 2);
 });

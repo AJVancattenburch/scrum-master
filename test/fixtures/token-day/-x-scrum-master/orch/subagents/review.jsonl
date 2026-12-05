@@ -1,0 +1,2 @@
+{"type":"user","timestamp":"2026-12-03T10:00:00.000Z","message":{"role":"user","content":"Review task T6"}}
+{"type":"assistant","timestamp":"2026-12-04T09:00:00Z","requestId":"review-r","message":{"role":"assistant","content":[],"usage":{"input_tokens":4,"cache_creation_input_tokens":4,"cache_read_input_tokens":4,"output_tokens":4}}}

@@ -1,0 +1,3 @@
+{"type":"user","timestamp":"2026-12-03T10:00:00.000Z","message":{"role":"user","content":"plan"}}
+{"type":"assistant","timestamp":"2026-12-03T10:00:01.000Z","requestId":"b1","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"node bin/board.mjs set T5 stage=build"}}],"usage":{"input_tokens":1,"cache_creation_input_tokens":2,"cache_read_input_tokens":3,"output_tokens":4}}}
+{"type":"assistant","timestamp":"2026-12-02T23:00:00Z","requestId":"b0","message":{"role":"assistant","content":[],"usage":{"input_tokens":100,"cache_creation_input_tokens":100,"cache_read_input_tokens":100,"output_tokens":100}}}
