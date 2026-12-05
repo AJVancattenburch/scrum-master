@@ -2,10 +2,12 @@
 paths:
   - "tickets/HANDOFF.md"
   - "tickets/handoffs/**"
+  - "apps/*/tickets/handoffs/**"
+  - "apps/*/HANDOFF.md"
 ---
 # Hand-off files
 
-A hand-off lets a fresh session with no other context resume the work. It is a snapshot of the current state, not a log. History belongs in git, PR pages, the board and the task file's Steps.
+A hand-off lets a fresh session with no other context resume the work. It lives in the app's tickets dir (legacy root `tickets/` until migration), which the `tickets/` paths below mean. It is a snapshot of the current state, not a log. History belongs in git, PR pages, the board and the task file's Steps.
 
 ## Reading
 - Resuming a named task: read only `tickets/handoffs/<id>.md`, then the files it points to.

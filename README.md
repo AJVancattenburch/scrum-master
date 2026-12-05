@@ -97,7 +97,7 @@ node bin/brief.mjs <plan-reviewer|developer|reviewer|tester|team-lead> tickets/t
 
 Gate a worktree with its repo's diff-audit and checks, plus the fidelity steps for every state named in a task file's `states:` (a design task naming none fails `fidelity:states` unless it declares `noStates: <reason>`). It prints a short PASS/FAIL summary, writes step logs under `.superpowers/gate/`, and exits 0 pass, 1 fail, 2 input or infrastructure error. Omitting `--task` skips the fidelity steps; `--app-url <url>` (only valid with `--task`) overrides the profile's `appUrl` for those steps, for gating a worktree whose dev server isn't on the profile's default port.
 
-`--start-app` (only valid with `--task`, never with `--app-url`) has the gate run the app itself. It finds a free port from 5190 up (never 5174 or 8080) and starts the profile's `appStart` from the worktree with `--port <port>` appended, in its own process group. It waits up to 120s for the URL to answer; on failure it prints the last lines of server output (log at `.superpowers/gate/<profile>-<branch>.app.log`). It then runs the steps against that URL. Afterwards, including on failure, SIGINT or SIGTERM, it kills the process group and confirms the port is free. It starts nothing when no fidelity step runs. Helper briefs use it, so no helper ever needs a kill command:
+`--start-app` (only valid with `--task`, never with `--app-url`) has the gate run the app itself. It finds a free port from the app's `ports.first` up, skipping `ports.reserved` (web-insight and the legacy root: 5190 up, never 5174 or 8080) and starts the profile's `appStart` from the worktree with `--port <port>` appended, in its own process group. It waits up to 120s for the URL to answer; on failure it prints the last lines of server output (log at `.superpowers/gate/<profile>-<branch>.app.log`). It then runs the steps against that URL. Afterwards, including on failure, SIGINT or SIGTERM, it kills the process group and confirms the port is free. It starts nothing when no fidelity step runs. Helper briefs use it, so no helper ever needs a kill command:
 
 ```sh
 node bin/gate.mjs <worktree> [--task <task-file> [--app-url <url> | --start-app]]
@@ -148,6 +148,14 @@ node bin/design.mjs diff --prev <prev-dir> [--design <dir>]
 The `/design-update <bundle.html>` command sequences `unpack`, the user-confirmed archive swap, `capture --only` and `diff` to turn a new design bundle into a reviewed set of tickets (`.claude/commands/design-update.md`).
 
 Every `board.mjs` command takes `--app <name>` to pick an app (`apps/<name>/app.json`; defaults to the only app, and several apps need it); until `apps/<name>/board.json` exists it keeps using the root `board.json` and `tickets/`, and its `repo` values are the keys of the app's `repos` map plus `both`.
+
+Each app is `apps/<name>/`: tracked `app.json` and `CLAUDE.md`, plus gitignored state once migrated (`board.json`, `tickets/`, `HANDOFF.md`, the design dir). `app.json` fields: `repos` (board `repo` value → `config/repos.json` key), `design` (design dir, overrides the profile's), `ports` (`{ "first": <n>, "reserved": [<n>…] }` for `--start-app`; default 5190, skipping 5174 and 8080), `approvedBy` (regex source for the text after `approvedBy: ` on a `visual` deviation; without it no visual deviation can be approved) and `idPrefix` (prepended to new task ids: `<idPrefix>T<n>`; web-insight's is empty). Scaffold a new app from `apps/_template/`; it exits 2 on an invalid name or prefix and 1, writing nothing, when `apps/<name>/` exists:
+
+```sh
+node bin/new-app.mjs <name> --prefix <APP>   # name: lowercase kebab-case; ids become <APP>-T<n>
+```
+
+`SCRUM_MASTER_ROOT` is for tests only: it points app discovery, `new-app` and app state at a temp tree.
 
 Audit open data needs (Tier A) against the gateway's OpenAPI spec and open wagon-circle camp items, writing `tickets/data-needs-audit-<date>.md`:
 
