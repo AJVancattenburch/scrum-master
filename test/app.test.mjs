@@ -80,3 +80,14 @@ test('BOARD_PATH still overrides the resolved board path', (t) => {
   t.after(() => (previous === undefined ? delete process.env.BOARD_PATH : (process.env.BOARD_PATH = previous)));
   assert.equal(resolve(root).boardPath, '/tmp/override-board.json');
 });
+
+test('ports, approvedBy and idPrefix come from app.json, with the legacy values when no app resolves', (t) => {
+  const legacy = resolve(tree(t));
+  assert.deepEqual(legacy.ports, { first: 5190, reserved: [5174, 8080] });
+  assert.match('camp AJV-12', new RegExp(`^(${legacy.approvedBy})$`));
+  assert.equal(legacy.idPrefix, '');
+  const demo = resolve(tree(t, { demo: { repos: {}, ports: { first: 6000, reserved: [6001] }, idPrefix: 'DEMO-' } }));
+  assert.deepEqual(demo.ports, { first: 6000, reserved: [6001] });
+  assert.equal(demo.approvedBy, undefined);
+  assert.equal(demo.idPrefix, 'DEMO-');
+});
