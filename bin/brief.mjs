@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertBriefFits, assertShellLiteral, briefVars, inputError, modelFor, parseTask, renderTemplate, ROLES } from '../lib/brief.mjs';
+import { resolveApp, withAppDesign } from '../lib/app.mjs';
 import { CommandError } from '../lib/command-error.mjs';
 import { primaryCheckoutRoot } from '../lib/git.mjs';
 import { resolveProfile } from '../lib/repo-profile.mjs';
@@ -21,7 +22,7 @@ function main([role, taskArg]) {
     assertShellLiteral('scrum-master root', root);
     assertShellLiteral('task file path', taskFile);
     const task = parseTask(readFileSync(taskFile, 'utf8'));
-    const profile = resolveProfile(task.fields.worktree);
+    const profile = withAppDesign(resolveProfile(task.fields.worktree), resolveApp());
     if (profile.name !== task.fields.repo) throw inputError(`task says repo ${task.fields.repo} but ${task.fields.worktree} is ${profile.name}`);
     const standardsPath = path.join(root, 'STANDARDS.md');
     const standards = readFileSync(standardsPath, 'utf8').replace(/^# .*\n+/, '').trim();
