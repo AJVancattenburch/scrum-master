@@ -10,3 +10,8 @@ test-results/
 .DS_Store
 .superpowers/
 .claude/worktrees/
+apps/*/*
+!apps/*/app.json
+!apps/*/CLAUDE.md
+!apps/_template/
+!apps/_template/**
